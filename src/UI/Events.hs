@@ -5,7 +5,16 @@ module UI.Events
   , startFetch
   ) where
 
-import Brick (BrickEvent (..), EventM, halt, nestEventM, viewportScroll, vScrollBy)
+import Brick
+  ( BrickEvent (..)
+  , EventM
+  , halt
+  , nestEventM
+  , viewportScroll
+  , vScrollBy
+  , vScrollToBeginning
+  , vScrollToEnd
+  )
 import Brick.BChan (BChan, writeBChan)
 import Brick.Widgets.Edit qualified as E
 import Brick.Widgets.List qualified as L
@@ -24,12 +33,14 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Zipper (gotoEOF)
 import Data.Time (NominalDiffTime, diffUTCTime)
 import Data.Vector qualified as V
 import Graphics.Vty qualified as Vty
 
+import Core.Detail (displayLines, matchLines)
 import Core.Error (GcpError (..), renderError)
-import Core.Json (tshow)
+import Core.Json (commonPrefix, tshow)
 import Core.Types
 import UI.State
 
@@ -118,9 +129,20 @@ handleApp = \case
     modify (\st -> st {stInFlight = Map.delete (vid <> "#desc") (stInFlight st)})
     scr <- gets topScreen
     case scr of
-      ScrDetail vid' row _ rawMode
-        | vid' == vid && rowKey row == key -> case res of
-            Right full -> modify (replaceTop (ScrDetail vid' row full rawMode))
+      ScrDetail dt
+        | dtVid dt == vid && rowKey (dtRow dt) == key -> case res of
+            Right full -> do
+              -- 內容變了，依現有搜尋字串重算命中（游標夾回範圍）
+              st <- get
+              let ls = displayLines (dtRaw dt) (detailPinned st vid) full
+                  ms = matchLines (dtQuery dt) ls
+                  dt' =
+                    dt
+                      { dtContent = full
+                      , dtMatches = ms
+                      , dtCursor = clampCursor ms (dtCursor dt)
+                      }
+              modify (replaceTop (ScrDetail dt'))
             Left e -> setMsg True ("載入完整資料失敗（顯示列表快取）：" <> renderError e)
       _ -> pure () -- 使用者已離開該畫面，丟棄結果
   AssistDone qid res -> do
@@ -161,10 +183,10 @@ watchdog = do
         -- 使用者還在該 Detail 畫面 → 重試；已離開 → 放手
         scr <- gets topScreen
         case scr of
-          ScrDetail vid row _ _
-            | vid <> "#desc" == k -> do
+          ScrDetail dt
+            | dtVid dt <> "#desc" == k -> do
                 setMsg False "載入完整資料逾時，重試中…"
-                startDescribe vid row
+                startDescribe (dtVid dt) (dtRow dt)
           _ -> pure ()
       else do
         setMsg False ("回應逾時，自動重試：" <> k)
@@ -253,7 +275,7 @@ handleMouse n b = do
     (RowClick i, Vty.BLeft, ScrQuery qv qs)
       | L.listSelected (qsList qs) == Just i
       , Just (_, row) <- L.listSelectedElement (qsList qs) ->
-          pushScreen (ScrDetail (qvId qv) row (rowRaw row) False)
+          pushScreen (ScrDetail (newDetail (qvId qv) row (rowRaw row)))
       | otherwise ->
           updateQuery qs {qsList = L.listMoveTo i (qsList qs), qsFocusInput = False}
     (_, Vty.BScrollUp, ScrQuery _ qs) ->
@@ -279,17 +301,31 @@ handleNormal (Vty.EvKey key mods) = do
     ScrHelp
       | key `elem` [Vty.KEsc, Vty.KChar 'q', Vty.KChar '?'] -> popScreen
       | otherwise -> pure ()
-    ScrDetail vid row content rawMode -> case key of
-      Vty.KEsc -> popScreen
-      Vty.KChar 'q' -> halt
-      Vty.KChar 'x' -> modify (replaceTop (ScrDetail vid row content (not rawMode)))
-      Vty.KChar 'j' -> vScrollBy (viewportScroll DetailVP) 1
-      Vty.KChar 'k' -> vScrollBy (viewportScroll DetailVP) (-1)
-      Vty.KDown -> vScrollBy (viewportScroll DetailVP) 1
-      Vty.KUp -> vScrollBy (viewportScroll DetailVP) (-1)
-      Vty.KPageDown -> vScrollBy (viewportScroll DetailVP) 20
-      Vty.KPageUp -> vScrollBy (viewportScroll DetailVP) (-20)
-      _ -> pure ()
+    ScrDetail dt
+      | Just ed <- dtSearchEd dt -> handleDetailSearch dt ed key mods
+      | otherwise -> case key of
+          Vty.KEsc
+            | not (T.null (dtQuery dt)) -> -- Esc 先清除搜尋高亮，再返回
+                modify (replaceTop (ScrDetail dt {dtQuery = "", dtMatches = [], dtCursor = 0}))
+            | otherwise -> popScreen
+          Vty.KChar 'q' -> halt
+          Vty.KChar 'x' -> toggleDetailRaw dt
+          Vty.KChar '/' -> openDetailSearch dt
+          Vty.KChar 'n' -> detailJump dt 1
+          Vty.KChar 'N' -> detailJump dt (-1)
+          Vty.KChar 'j' -> vScrollBy dvp 1
+          Vty.KChar 'k' -> vScrollBy dvp (-1)
+          Vty.KDown -> vScrollBy dvp 1
+          Vty.KUp -> vScrollBy dvp (-1)
+          Vty.KPageDown -> vScrollBy dvp pageStep
+          Vty.KPageUp -> vScrollBy dvp (negate pageStep)
+          Vty.KChar 'd' | Vty.MCtrl `elem` mods -> vScrollBy dvp (pageStep `div` 2)
+          Vty.KChar 'u' | Vty.MCtrl `elem` mods -> vScrollBy dvp (negate (pageStep `div` 2))
+          Vty.KChar 'g' -> vScrollToBeginning dvp
+          Vty.KHome -> vScrollToBeginning dvp
+          Vty.KChar 'G' -> vScrollToEnd dvp
+          Vty.KEnd -> vScrollToEnd dvp
+          _ -> pure ()
     ScrTable vid l flt -> case key of
       Vty.KChar 'q' -> halt
       Vty.KChar '?' -> pushScreen ScrHelp
@@ -316,6 +352,8 @@ handleNormal (Vty.EvKey key mods) = do
       _ -> pure ()
   where
     gotoEnd lst = L.listMoveTo (max 0 (V.length (L.listElements lst) - 1)) lst
+    dvp = viewportScroll DetailVP
+    pageStep = 20 :: Int
 handleNormal _ = pure ()
 
 tryAction :: Text -> L.List Name Row -> Char -> EventM Name St ()
@@ -338,9 +376,91 @@ enterDetail = do
   case scr of
     ScrTable vid l _
       | Just (_, row) <- L.listSelectedElement l -> do
-          pushScreen (ScrDetail vid row (rowRaw row) False)
+          pushScreen (ScrDetail (newDetail vid row (rowRaw row)))
           startDescribe vid row
     _ -> pure ()
+
+-- Detail 頁內搜尋與捲動 --------------------------------------------------------
+
+-- | 某 view 的 Detail 置頂欄位（決定樹狀行順序，須與渲染一致）。
+detailPinned :: St -> Text -> [Text]
+detailPinned st vid =
+  maybe [] dsPinned (Map.lookup vid (stViews st) >>= rvDetailSchema)
+
+clampCursor :: [Int] -> Int -> Int
+clampCursor ms c = if null ms then 0 else max 0 (min c (length ms - 1))
+
+-- | 切換樹狀/原始 JSON；行數改變，依現有搜尋字串重算命中。
+toggleDetailRaw :: DetailState -> EventM Name St ()
+toggleDetailRaw dt = do
+  st <- get
+  let raw' = not (dtRaw dt)
+      ls = displayLines raw' (detailPinned st (dtVid dt)) (dtContent dt)
+      ms = matchLines (dtQuery dt) ls
+  modify (replaceTop (ScrDetail dt {dtRaw = raw', dtMatches = ms, dtCursor = clampCursor ms (dtCursor dt)}))
+
+-- | 開啟搜尋輸入列（預填目前 query）。
+openDetailSearch :: DetailState -> EventM Name St ()
+openDetailSearch dt =
+  modify (replaceTop (ScrDetail dt {dtSearchEd = Just (mkEditor DetailSearchEd (dtQuery dt))}))
+
+-- | 搜尋輸入列的按鍵處理。
+handleDetailSearch :: DetailState -> E.Editor Text Name -> Vty.Key -> [Vty.Modifier] -> EventM Name St ()
+handleDetailSearch dt ed key mods = case key of
+  Vty.KEsc -> modify (replaceTop (ScrDetail dt {dtSearchEd = Nothing})) -- 取消輸入，保留原 query
+  Vty.KChar 'u'
+    | Vty.MCtrl `elem` mods -> -- 一鍵清空搜尋輸入
+        modify (replaceTop (ScrDetail dt {dtSearchEd = Just (mkEditor DetailSearchEd "")}))
+  Vty.KEnter -> do
+    let q = T.strip (T.concat (E.getEditContents ed))
+    st <- get
+    let ls = displayLines (dtRaw dt) (detailPinned st (dtVid dt)) (dtContent dt)
+        ms = matchLines q ls
+        dt' = dt {dtSearchEd = Nothing, dtQuery = q, dtMatches = ms, dtCursor = 0}
+    modify (replaceTop (ScrDetail dt'))
+    case ms of
+      [] -> when (not (T.null q)) (setMsg True ("找不到：" <> q))
+      (ln : _) -> do
+        setMsg False (matchStatus dt')
+        scrollToLine ln
+  _ -> do
+    (ed', _) <-
+      nestEventM ed (E.handleEditorEvent (VtyEvent (Vty.EvKey key mods) :: BrickEvent Name GcpEvent))
+    modify (replaceTop (ScrDetail dt {dtSearchEd = Just ed'}))
+
+-- | 跳到下一個（dir=1）/ 上一個（dir=-1）命中，循環。
+detailJump :: DetailState -> Int -> EventM Name St ()
+detailJump dt dir
+  | null (dtMatches dt) =
+      when (not (T.null (dtQuery dt))) (setMsg True ("找不到：" <> dtQuery dt))
+  | otherwise = do
+      let n = length (dtMatches dt)
+          cur = (dtCursor dt + dir) `mod` n
+          dt' = dt {dtCursor = cur}
+      modify (replaceTop (ScrDetail dt'))
+      setMsg False (matchStatus dt')
+      scrollToLine (dtMatches dt' !! cur)
+
+matchStatus :: DetailState -> Text
+matchStatus dt =
+  "符合「"
+    <> dtQuery dt
+    <> "」 "
+    <> tshow (dtCursor dt + 1)
+    <> "/"
+    <> tshow (length (dtMatches dt))
+    <> "（n:下一個  N:上一個  Esc:清除）"
+
+-- | 絕對捲動到某行（每行高度皆 1）；讓命中留在頂端下方 3 行處。
+scrollToLine :: Int -> EventM Name St ()
+scrollToLine ln = do
+  let vp = viewportScroll DetailVP
+  vScrollToBeginning vp
+  vScrollBy vp (max 0 (ln - 3))
+
+-- | 建立單行編輯器並把游標移到結尾（供補全/預填）。
+mkEditor :: Name -> Text -> E.Editor Text Name
+mkEditor n t = E.applyEdit gotoEOF (E.editorText n (Just 1) t)
 
 -- | 背景抓取單一資源的完整 JSON（rvDescribe）。
 startDescribe :: Text -> Row -> EventM Name St ()
@@ -378,6 +498,8 @@ handleQueryKey qv qs key mods
             if isJust (qvAssist qv)
               then updateQuery qs {qsNlMode = not (qsNlMode qs)}
               else setMsg True "此查詢畫面未提供 AI 模式"
+      Vty.KChar 'u'
+        | Vty.MCtrl `elem` mods -> updateQuery qs {qsEditor = mkEditor QueryEd ""} -- 一鍵清空
       _ -> do
         (ed', _) <-
           nestEventM
@@ -394,7 +516,7 @@ handleQueryKey qv qs key mods
         Just q -> runQuery qv qs q
         Nothing -> updateQuery qs {qsFocusInput = True}
       Vty.KEnter -> case L.listSelectedElement (qsList qs) of
-        Just (_, row) -> pushScreen (ScrDetail (qvId qv) row (rowRaw row) False)
+        Just (_, row) -> pushScreen (ScrDetail (newDetail (qvId qv) row (rowRaw row)))
         Nothing -> pure ()
       Vty.KChar 'j' -> qnav (L.listMoveBy 1)
       Vty.KChar 'k' -> qnav (L.listMoveBy (-1))
@@ -463,6 +585,18 @@ handlePalette ed vev = case vev of
   Vty.EvKey Vty.KEnter [] -> do
     modify (\st -> st {stMode = MNormal})
     execPalette (T.strip (T.concat (E.getEditContents ed)))
+  Vty.EvKey (Vty.KChar 'u') [Vty.MCtrl] -> -- 一鍵清空
+    modify (\st -> st {stMode = MPalette (mkEditor PaletteEd "")})
+  Vty.EvKey (Vty.KChar '\t') [] -> do -- Tab 自動補全
+    st <- get
+    let inp = T.concat (E.getEditContents ed)
+        new = case paletteCandidates st inp of
+          [] -> inp
+          [only] -> only -- 唯一 → 補滿
+          cands ->
+            let lcp = commonPrefix cands -- 多個 → 補到共同前綴
+             in if T.length lcp > T.length inp then lcp else inp
+    modify (\s -> s {stMode = MPalette (mkEditor PaletteEd new)})
   _ -> do
     (ed', _) <- nestEventM ed (E.handleEditorEvent (VtyEvent vev :: BrickEvent Name GcpEvent))
     modify (\st -> st {stMode = MPalette ed'})
@@ -517,6 +651,9 @@ handleFilter ed vev = case vev of
     modify (\st -> st {stMode = MNormal})
     setTableFilter "" -- Esc = 清除過濾
   Vty.EvKey Vty.KEnter [] -> modify (\st -> st {stMode = MNormal})
+  Vty.EvKey (Vty.KChar 'u') [Vty.MCtrl] -> do -- 一鍵清空過濾
+    modify (\st -> st {stMode = MFilter (mkEditor FilterEd "")})
+    setTableFilter ""
   _ -> do
     (ed', _) <- nestEventM ed (E.handleEditorEvent (VtyEvent vev :: BrickEvent Name GcpEvent))
     modify (\st -> st {stMode = MFilter ed'})

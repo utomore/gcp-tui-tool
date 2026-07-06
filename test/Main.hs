@@ -11,8 +11,9 @@ import System.IO (hPutStrLn, stderr)
 
 import Data.Aeson qualified as A
 
-import Core.Detail (DLine (..), DVal (..), buildLines)
+import Core.Detail (DLine (..), DVal (..), buildLines, displayLines, dlineText, matchLines)
 import Core.Fmt (downsample, fmtNum, sparkline)
+import Core.Json (commonPrefix)
 import Core.Registry (buildIndex)
 import Core.Types (Cell (..), Row (..), StatusKind (..))
 import Services.BigQuery (parseDatasetPages, parseJobs)
@@ -31,6 +32,8 @@ main = do
   testFmt
   testMonitoringParsing
   testDetailLines
+  testDetailSearch
+  testCommonPrefix
   putStrLn "所有測試通過"
 
 check :: String -> Bool -> IO ()
@@ -171,6 +174,42 @@ testDetailLines = do
   check
     "detail：換行摺疊成單行"
     (buildLines [] multi == [DLine 0 (Just "msg") (DText "line1␤line2")])
+
+testDetailSearch :: IO ()
+testDetailSearch = do
+  let obj =
+        A.object
+          [ "name" A..= ("web-1" :: Text)
+          , "status" A..= ("RUNNING" :: Text)
+          , "zone" A..= ("asia-east1-a" :: Text)
+          , "count" A..= (7 :: Int)
+          ]
+      pinned = ["status", "name"]
+      treeLines = displayLines False pinned obj
+      rawText = displayLines True pinned obj
+  -- dlineText 與 displayLines(tree) 應一致
+  check
+    "search：dlineText 與 displayLines(tree) 一致"
+    (treeLines == map dlineText (buildLines pinned obj))
+  check
+    "search：樹狀首行為 pinned 的 status"
+    (take 1 treeLines == ["status: RUNNING"])
+  -- 不分大小寫子字串比對，回傳行索引
+  check "search：命中 running（不分大小寫）" (matchLines "running" treeLines == [0])
+  check "search：命中 web-1 在第 2 行" (matchLines "web-1" treeLines == [1])
+  check "search：無命中回空" (null (matchLines "nonexistent" treeLines))
+  check "search：空字串不命中" (null (matchLines "" treeLines))
+  -- raw 模式行數多於樹狀（有大括號行）
+  check "search：raw 模式行數較多" (length rawText > length treeLines)
+  check "search：raw 模式也能命中 name" (not (null (matchLines "\"name\"" rawText)))
+
+testCommonPrefix :: IO ()
+testCommonPrefix = do
+  check "prefix：一般共同前綴" (commonPrefix ["compute", "compare", "company"] == "comp")
+  check "prefix：單一元素即自身" (commonPrefix ["vm"] == "vm")
+  check "prefix：無共同 → 空" (commonPrefix ["abc", "xyz"] == "")
+  check "prefix：空清單 → 空" (commonPrefix [] == "")
+  check "prefix：完全相同" (commonPrefix ["logs", "logs"] == "logs")
 
 -- 小工具 -----------------------------------------------------------------------
 

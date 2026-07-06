@@ -51,6 +51,7 @@ library
         process,
         scientific,
         text,
+        text-zipper,
         time,
         vector,
         vty ^>=6.6,

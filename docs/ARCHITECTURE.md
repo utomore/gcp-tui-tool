@@ -500,11 +500,24 @@ poll_override:                    # 覆寫個別 view 的輪詢秒數；0 = 停�
 待辦：向 GHC/vty 上游回報（附 `--probe` 對照與 SIGWINCH 觸發條件）；
 GHC 更新版釋出後重測。
 
-### 12.3 未來 TODO
+### 12.3 輸入與 Detail 導覽增強（2026-07-06）
+
+- ✅ **Detail 頁內搜尋**：`/` 開搜尋列、Enter 送出，命中行高亮（目前命中強底色），
+  `n`/`N` 循環命中並絕對捲動定位（每行高度 1，`vScrollToBeginning`+`vScrollBy`），
+  `Esc` 清除高亮。純函式 `Core.Detail.{displayLines,matchLines}` 保證搜尋索引與渲染一致。
+- ✅ **Detail 翻頁/跳轉**：PageUp/PageDown、`Ctrl-D`/`Ctrl-U` 半頁、`g`/`Home` 跳頂、
+  `G`/`End` 跳底（`vScrollToBeginning`/`vScrollToEnd`）。
+- ✅ **Palette 自動補全**：`:` 輸入時即時顯示符合前綴的別名候選；`Tab` 補到最長共同前綴
+  （唯一候選則補滿）。`Core.Json.commonPrefix` + `UI.State.paletteCandidates`。
+- ✅ **一鍵清除輸入**：`Ctrl-U` 在 palette / 過濾 / 查詢 / Detail 搜尋框皆清空整個輸入
+  （不受游標位置影響，比 brick 內建的 killToBOL 更明確）。
+
+### 12.4 未來 TODO
 
 - Detail 樹狀節點折疊/展開（目前全展開）。
 - Monitoring 分頁與 PromQL（`timeSeries:query`）。
 - BigQuery jobs 加 `stateFilter` 快速鍵（RUNNING only）。
+- 查詢輸入框（logs/metrics filter）的語法自動補全（目前僅 palette 有補全）。
 - BigQuery jobs 列表量大：必須用 `maxResults` + `stateFilter`，只抓近期 job。
 - Compute `aggregatedList` 回應巨大：用 `fields` partial response 減量。
 - 多帳號（非只多專案）切換：v1 不做，依賴 gcloud 目前的 active account。
