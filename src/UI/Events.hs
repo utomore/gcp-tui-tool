@@ -206,7 +206,7 @@ pollDue = do
   st <- get
   case topScreen st of
     ScrTable vid _ _
-      | Just rv <- Map.lookup vid (stViews st)
+      | Just rv <- findView st vid
       , Just sec <- rvPollSec rv
       , not (Map.member vid (stInFlight st))
       , Just t <- Map.lookup vid (stData st) >>= vdFetchedAt
@@ -233,7 +233,7 @@ startFetch vid = do
 forceFetch :: Text -> EventM Name St ()
 forceFetch vid = do
   st <- get
-  case Map.lookup vid (stViews st) of
+  case findView st vid of
     Nothing -> pure ()
     Just rv -> do
       forM_ (Map.lookup vid (stInFlight st)) $ \job ->
@@ -265,8 +265,8 @@ handleMouse n b = do
   scr <- gets topScreen
   case (n, b, scr) of
     (RowClick i, Vty.BLeft, ScrTable vid l flt)
-      -- 點已選取的列 = 開啟詳細；點其他列 = 選取
-      | L.listSelected l == Just i -> enterDetail
+      -- 點已選取的列 = Enter（鑽入或開 JSON）；點其他列 = 選取
+      | L.listSelected l == Just i -> enterOrDrill
       | otherwise -> modify (replaceTop (ScrTable vid (L.listMoveTo i l) flt))
     (_, Vty.BScrollUp, ScrTable {}) -> navList (L.listMoveBy (-3))
     (_, Vty.BScrollDown, ScrTable {}) -> navList (L.listMoveBy 3)
@@ -337,7 +337,8 @@ handleNormal (Vty.EvKey key mods) = do
       Vty.KEsc
         | not (T.null flt) -> setTableFilter ""
         | otherwise -> popScreen
-      Vty.KEnter -> enterDetail
+      Vty.KEnter -> enterOrDrill -- 有子資源則鑽入，否則開 JSON
+      Vty.KChar 'i' -> enterDetail -- info：一律開 JSON
       Vty.KChar 'j' -> navList (L.listMoveBy 1)
       Vty.KChar 'k' -> navList (L.listMoveBy (-1))
       Vty.KDown -> navList (L.listMoveBy 1)
@@ -359,7 +360,7 @@ handleNormal _ = pure ()
 tryAction :: Text -> L.List Name Row -> Char -> EventM Name St ()
 tryAction vid l c = do
   st <- get
-  case Map.lookup vid (stViews st) of
+  case findView st vid of
     Just rv
       | not (gcReadOnly (stCtx st))
       , Just act <- lookup c [(actKey a, a) | a <- rvActions rv]
@@ -369,23 +370,54 @@ tryAction vid l c = do
             else runActionNow vid act row
     _ -> pure ()
 
--- | 開啟 Detail：先顯示列表快取的 JSON，背景呼叫 rvDescribe 補完整資料。
+-- | Enter：目前 view 有 rvDrill 則鑽入子資源，否則等同 i（開 JSON）。
+enterOrDrill :: EventM Name St ()
+enterOrDrill = do
+  st <- get
+  case topScreen st of
+    ScrTable vid l _
+      | Just (_, row) <- L.listSelectedElement l ->
+          case findView st vid >>= rvDrill of
+            Just d -> drill d row
+            Nothing -> openDetail vid row
+    _ -> pure ()
+
+-- | i：開啟目前選取列的 JSON detail。
 enterDetail :: EventM Name St ()
 enterDetail = do
   scr <- gets topScreen
   case scr of
     ScrTable vid l _
-      | Just (_, row) <- L.listSelectedElement l -> do
-          pushScreen (ScrDetail (newDetail vid row (rowRaw row)))
-          startDescribe vid row
+      | Just (_, row) <- L.listSelectedElement l -> openDetail vid row
     _ -> pure ()
+
+-- | 開啟 Detail：先顯示列表快取的 JSON，背景呼叫 rvDescribe 補完整資料。
+openDetail :: Text -> Row -> EventM Name St ()
+openDetail vid row = do
+  pushScreen (ScrDetail (newDetail vid row (rowRaw row)))
+  startDescribe vid row
+
+-- | 鑽入子資源：建構子 view、註冊、推入新表格畫面（保留快取）。
+drill :: Drill -> Row -> EventM Name St ()
+drill d row = do
+  st0 <- get
+  let child = drillInto d row
+      cid = rvId child
+      cached = maybe [] vdRows (Map.lookup cid (stData st0))
+  modify $ \st ->
+    st
+      { stDrilled = Map.insert cid child (stDrilled st)
+      , stData = Map.insertWith (\_ old -> old) cid emptyViewData (stData st)
+      , stScreens = ScrTable cid (mkList "" cached) "" : stScreens st
+      }
+  startFetch cid
 
 -- Detail 頁內搜尋與捲動 --------------------------------------------------------
 
 -- | 某 view 的 Detail 置頂欄位（決定樹狀行順序，須與渲染一致）。
 detailPinned :: St -> Text -> [Text]
 detailPinned st vid =
-  maybe [] dsPinned (Map.lookup vid (stViews st) >>= rvDetailSchema)
+  maybe [] dsPinned (findView st vid >>= rvDetailSchema)
 
 clampCursor :: [Int] -> Int -> Int
 clampCursor ms c = if null ms then 0 else max 0 (min c (length ms - 1))
@@ -466,7 +498,7 @@ mkEditor n t = E.applyEdit gotoEOF (E.editorText n (Just 1) t)
 startDescribe :: Text -> Row -> EventM Name St ()
 startDescribe vid row = do
   st <- get
-  case Map.lookup vid (stViews st) of
+  case findView st vid of
     Nothing -> pure ()
     Just rv -> do
       tid <-
@@ -509,15 +541,13 @@ handleQueryKey qv qs key mods
   | otherwise = case key of
       Vty.KEsc -> popScreen
       Vty.KChar 'q' -> halt
-      Vty.KChar 'e' -> updateQuery qs {qsFocusInput = True}
+      Vty.KChar 'e' -> updateQuery qs {qsFocusInput = True} -- 編輯查詢
       Vty.KChar '/' -> updateQuery qs {qsFocusInput = True}
-      Vty.KChar 'i' -> updateQuery qs {qsFocusInput = True}
       Vty.KChar 'r' -> case qsLastQuery qs of
         Just q -> runQuery qv qs q
         Nothing -> updateQuery qs {qsFocusInput = True}
-      Vty.KEnter -> case L.listSelectedElement (qsList qs) of
-        Just (_, row) -> pushScreen (ScrDetail (newDetail (qvId qv) row (rowRaw row)))
-        Nothing -> pure ()
+      Vty.KEnter -> openQueryDetail
+      Vty.KChar 'i' -> openQueryDetail -- info：開 JSON
       Vty.KChar 'j' -> qnav (L.listMoveBy 1)
       Vty.KChar 'k' -> qnav (L.listMoveBy (-1))
       Vty.KDown -> qnav (L.listMoveBy 1)
@@ -529,6 +559,9 @@ handleQueryKey qv qs key mods
       _ -> pure ()
   where
     qnav f = updateQuery qs {qsList = f (qsList qs)}
+    openQueryDetail = case L.listSelectedElement (qsList qs) of
+      Just (_, row) -> pushScreen (ScrDetail (newDetail (qvId qv) row (rowRaw row)))
+      Nothing -> pure ()
 
 updateQuery :: QueryState -> EventM Name St ()
 updateQuery qs' = modify $ \st -> case topScreen st of

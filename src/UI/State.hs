@@ -21,11 +21,13 @@ module UI.State
   , replaceTop
   , screenViewId
   , paletteCandidates
+  , findView
   ) where
 
 import Brick.BChan (BChan)
 import Brick.Widgets.Edit qualified as E
 import Brick.Widgets.List qualified as L
+import Control.Applicative ((<|>))
 import Control.Concurrent (ThreadId)
 import Data.Aeson qualified as A
 import Data.List (sort)
@@ -130,7 +132,8 @@ emptyViewData = ViewData [] Nothing VLoading
 data St = St
   { stCtx :: GcpContext
   , stChan :: BChan GcpEvent
-  , stViews :: Map Text ResourceView
+  , stViews :: Map Text ResourceView -- ^ 靜態註冊（palette/help）
+  , stDrilled :: Map Text ResourceView -- ^ 動態鑽入產生的子 view（keyed by rvId）
   , stQueries :: Map Text QueryView
   , stAliases :: Map Text Text
   , stScreens :: [Screen] -- ^ 導航堆疊，恆非空
@@ -188,6 +191,10 @@ paletteCandidates st inp
   where
     low = T.toLower (T.stripStart inp)
     names = sort (Map.keys (stAliases st) <> ["project "])
+
+-- | 依 id 找 ResourceView：先查動態鑽入的，再查靜態註冊的。
+findView :: St -> Text -> Maybe ResourceView
+findView st vid = Map.lookup vid (stDrilled st) <|> Map.lookup vid (stViews st)
 
 -- | 目前畫面對應的 viewId（Help / Query 無）。
 screenViewId :: Screen -> Maybe Text

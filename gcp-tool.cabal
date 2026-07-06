@@ -62,7 +62,8 @@ executable gcp-tool
     import:           warnings
     main-is:          Main.hs
     hs-source-dirs:   app
-    -- -N2 讓 vty 輸入執行緒與網路 worker 各有 capability；-rtsopts 供診斷
+    -- -N2 讓 vty 輸入執行緒與網路 worker 各有 capability；-rtsopts 供診斷。
+    -- 註：§12.2 的 macOS RTS 凍結試過 -V0 / -N1 皆無效，屬上游 GHC 9.14.1 問題。
     ghc-options:      -threaded -rtsopts "-with-rtsopts=-N2"
     build-depends:
         base ^>=4.22,

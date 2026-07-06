@@ -64,6 +64,7 @@ instancesView =
     , rvPollSec = Just 45
     , rvDetailSchema =
         Just (DetailSchema ["name", "status", "zone", "machineType", "networkInterfaces", "disks", "creationTimestamp"])
+    , rvDrill = Nothing
     }
 
 parseInstancePages :: [Value] -> [Row]

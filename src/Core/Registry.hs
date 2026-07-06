@@ -29,7 +29,7 @@ allModules =
 
 -- | UI 保留的全域鍵；模組 Action 不得占用（啟動時 fail-fast）。
 globalKeys :: [Char]
-globalKeys = "qr:/?jkgG"
+globalKeys = "qr:/?jkgGi"
 
 data Index = Index
   { ixViews :: Map Text ResourceView -- ^ rvId → view

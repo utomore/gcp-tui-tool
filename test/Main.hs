@@ -16,7 +16,7 @@ import Core.Fmt (downsample, fmtNum, sparkline)
 import Core.Json (commonPrefix)
 import Core.Registry (buildIndex)
 import Core.Types (Cell (..), Row (..), StatusKind (..))
-import Services.BigQuery (parseDatasetPages, parseJobs)
+import Services.BigQuery (parseDatasetPages, parseJobs, parseTablePages)
 import Services.CloudRun (parseServicePages)
 import Services.Compute (parseInstancePages)
 import Services.Logging (parseLogEntries)
@@ -81,6 +81,13 @@ testBigQueryParsing = do
   let dss = parseDatasetPages [dv]
   check "bq datasets：2 筆" (length dss == 2)
   check "bq datasets：id 與 location" (map (cellTextAt 0) dss == ["analytics", "staging"])
+  tv <- loadFixture "test/Fixtures/bigquery/tables.json"
+  let tbls = parseTablePages [tv]
+  check "bq tables：2 筆" (length tbls == 2)
+  check "bq tables：tableId" (map (cellTextAt 0) tbls == ["events", "events_view"])
+  check "bq tables：TABLE→ok" (cellStatusAt 1 (head tbls) == Just (StOk, "TABLE"))
+  check "bq tables：VIEW→pending" (cellStatusAt 1 (tbls !! 1) == Just (StPending, "VIEW"))
+  check "bq tables：creationTime 可解析" (all (isTime . (!! 2) . rowCells) tbls)
 
 testCloudRunParsing :: IO ()
 testCloudRunParsing = do

@@ -52,7 +52,7 @@ baseScreen st = go (stScreens st)
 
 bodyFor :: St -> Screen -> Widget Name
 bodyFor st = \case
-  ScrTable vid l _ -> gridWidget st (maybe [] rvColumns (Map.lookup vid (stViews st))) l
+  ScrTable vid l _ -> gridWidget st (maybe [] rvColumns (findView st vid)) l
   ScrDetail dt -> detailBody st dt
   ScrQuery qv qs -> queryBody st qv qs
   s@(ScrConfirm {}) -> bodyFor st s -- 不會發生（baseScreen 已剝離）
@@ -140,7 +140,7 @@ detailBody st dt =
     , viewport DetailVP Vertical (vBox lineWidgets)
     ]
   where
-    pinned = maybe [] dsPinned (Map.lookup (dtVid dt) (stViews st) >>= rvDetailSchema)
+    pinned = maybe [] dsPinned (findView st (dtVid dt) >>= rvDetailSchema)
     matchSet = Set.fromList (dtMatches dt)
     curLine = case drop (dtCursor dt) (dtMatches dt) of
       (x : _) -> Just x
@@ -206,7 +206,8 @@ helpLayer st =
         keyLine
         [ (":", "command palette（Tab 自動補全 / project <id>）")
         , ("/", "過濾表格 / 或在 Detail 內搜尋 JSON")
-        , ("Enter", "檢視選取資源的詳細內容")
+        , ("Enter", "進入巢狀子資源（如 datasets → tables），否則開 JSON")
+        , ("i", "顯示選取資源的 JSON（info）")
         , ("x", "Detail：樹狀 / 原始 JSON 切換")
         , ("n/N", "Detail：下一個 / 上一個搜尋命中")
         , ("PgUp/PgDn", "Detail：翻頁；g/G 跳到頂 / 底")
@@ -247,7 +248,7 @@ topBar st =
     clock = T.pack (formatTime defaultTimeLocale "%H:%M:%S" (stNow st))
     (title, age) = case baseScreen st of
       ScrTable vid l _ ->
-        ( maybe vid rvTitle (Map.lookup vid (stViews st))
+        ( maybe vid rvTitle (findView st vid)
             <> "（" <> T.pack (show (length (L.listElements l))) <> "）"
         , ageOf vid
         )
@@ -307,7 +308,10 @@ statusBar st = padRight Max (hBox [msgW, spinner])
     hints = case topScreen st of
       ScrTable vid _ _ ->
         let acts = actionHints st vid
-         in " ?:說明  ::切換  /:過濾  r:刷新  q:離開" <> acts
+            nav = case findView st vid >>= rvDrill of
+              Just d -> "  Enter:進入" <> drillLabel d <> "  i:JSON"
+              Nothing -> "  i/Enter:JSON"
+         in " ?:說明  ::切換  /:過濾  r:刷新" <> nav <> acts <> "  q:離開"
       ScrDetail dt
         | isJust (dtSearchEd dt) -> " 輸入搜尋字串  Enter:執行  Ctrl-U:清空  Esc:取消"
         | otherwise ->
@@ -325,7 +329,7 @@ statusBar st = padRight Max (hBox [msgW, spinner])
 actionHints :: St -> Text -> Text
 actionHints st vid
   | gcReadOnly (stCtx st) = ""
-  | otherwise = case Map.lookup vid (stViews st) of
+  | otherwise = case findView st vid of
       Nothing -> ""
       Just rv ->
         T.concat ["  " <> T.singleton (actKey a) <> ":" <> actName a | a <- rvActions rv]

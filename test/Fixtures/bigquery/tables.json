@@ -1,0 +1,20 @@
+{
+  "kind": "bigquery#tableList",
+  "tables": [
+    {
+      "kind": "bigquery#table",
+      "id": "demo:analytics.events",
+      "tableReference": { "projectId": "demo", "datasetId": "analytics", "tableId": "events" },
+      "type": "TABLE",
+      "creationTime": "1715335098638"
+    },
+    {
+      "kind": "bigquery#table",
+      "id": "demo:analytics.events_view",
+      "tableReference": { "projectId": "demo", "datasetId": "analytics", "tableId": "events_view" },
+      "type": "VIEW",
+      "creationTime": "1715335200000"
+    }
+  ],
+  "totalItems": 2
+}

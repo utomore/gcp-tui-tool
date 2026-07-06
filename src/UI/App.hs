@@ -69,6 +69,7 @@ runApp ctx = case buildIndex of
             { stCtx = ctx
             , stChan = chan
             , stViews = ixViews ix
+            , stDrilled = Map.empty
             , stQueries = ixQueries ix
             , stAliases = ixAliases ix
             , stScreens = [ScrTable vid (mkList "" []) ""]
