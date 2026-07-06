@@ -1,0 +1,15 @@
+{
+  "kind": "bigquery#datasetList",
+  "datasets": [
+    {
+      "id": "demo:analytics",
+      "datasetReference": { "datasetId": "analytics", "projectId": "demo" },
+      "location": "US"
+    },
+    {
+      "id": "demo:staging",
+      "datasetReference": { "datasetId": "staging", "projectId": "demo" },
+      "location": "asia-east1"
+    }
+  ]
+}

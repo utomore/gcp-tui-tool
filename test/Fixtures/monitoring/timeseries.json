@@ -1,0 +1,34 @@
+{
+  "timeSeries": [
+    {
+      "metric": {
+        "type": "compute.googleapis.com/instance/cpu/utilization",
+        "labels": { "instance_name": "web-1" }
+      },
+      "resource": { "type": "gce_instance", "labels": { "zone": "asia-east1-a" } },
+      "valueType": "DOUBLE",
+      "points": [
+        { "interval": { "endTime": "2026-07-06T01:04:00Z" }, "value": { "doubleValue": 0.30 } },
+        { "interval": { "endTime": "2026-07-06T01:03:00Z" }, "value": { "doubleValue": 0.28 } },
+        { "interval": { "endTime": "2026-07-06T01:02:00Z" }, "value": { "doubleValue": 0.35 } },
+        { "interval": { "endTime": "2026-07-06T01:01:00Z" }, "value": { "doubleValue": 0.40 } },
+        { "interval": { "endTime": "2026-07-06T01:00:00Z" }, "value": { "doubleValue": 0.22 } }
+      ]
+    },
+    {
+      "metric": { "type": "run.googleapis.com/request_count" },
+      "resource": { "type": "cloud_run_revision" },
+      "valueType": "INT64",
+      "points": [
+        { "interval": { "endTime": "2026-07-06T01:02:00Z" }, "value": { "int64Value": "5" } },
+        { "interval": { "endTime": "2026-07-06T01:01:00Z" }, "value": { "int64Value": "3" } },
+        { "interval": { "endTime": "2026-07-06T01:00:00Z" }, "value": { "int64Value": "8" } }
+      ]
+    },
+    {
+      "metric": { "type": "custom.googleapis.com/empty" },
+      "resource": { "type": "global" },
+      "points": []
+    }
+  ]
+}

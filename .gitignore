@@ -1,0 +1,19 @@
+# cabal / GHC 建置產物
+dist-newstyle/
+.ghc.environment.*
+cabal.project.local
+cabal.project.local~
+*.hi
+*.o
+*.dyn_hi
+*.dyn_o
+
+# 機密與本機環境變數（GEMINI_API_KEY 等）
+*.env
+.env.*
+
+# 編輯器 / OS
+.DS_Store
+*.swp
+.vscode/
+.idea/

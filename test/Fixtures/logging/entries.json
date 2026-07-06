@@ -1,0 +1,24 @@
+{
+  "entries": [
+    {
+      "insertId": "abc123",
+      "timestamp": "2026-07-06T01:00:00.123Z",
+      "severity": "ERROR",
+      "resource": { "type": "gce_instance", "labels": { "instance_id": "123" } },
+      "textPayload": "Something failed\n  at line 42"
+    },
+    {
+      "insertId": "def456",
+      "timestamp": "2026-07-06T01:01:00Z",
+      "severity": "INFO",
+      "resource": { "type": "cloud_run_revision" },
+      "jsonPayload": { "message": "request handled" }
+    },
+    {
+      "insertId": "ghi789",
+      "timestamp": "2026-07-06T01:02:00Z",
+      "resource": { "type": "audited_resource" },
+      "protoPayload": { "methodName": "google.iam.v1.SetIamPolicy" }
+    }
+  ]
+}

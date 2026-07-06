@@ -1,0 +1,31 @@
+{
+  "kind": "bigquery#jobList",
+  "jobs": [
+    {
+      "id": "demo:US.job_query_ok",
+      "jobReference": { "projectId": "demo", "jobId": "job_query_ok", "location": "US" },
+      "user_email": "luka@example.com",
+      "configuration": { "jobType": "QUERY" },
+      "status": { "state": "DONE" },
+      "statistics": { "creationTime": "1751000000000" }
+    },
+    {
+      "id": "demo:US.job_load_fail",
+      "jobReference": { "projectId": "demo", "jobId": "job_load_fail", "location": "US" },
+      "user_email": "luka@example.com",
+      "configuration": { "jobType": "LOAD" },
+      "status": {
+        "state": "DONE",
+        "errorResult": { "reason": "invalid", "message": "Schema mismatch" }
+      },
+      "statistics": { "creationTime": "1751000500000" }
+    },
+    {
+      "id": "demo:asia-east1.job_running",
+      "jobReference": { "projectId": "demo", "jobId": "job_running", "location": "asia-east1" },
+      "configuration": { "jobType": "QUERY" },
+      "status": { "state": "RUNNING" },
+      "statistics": { "creationTime": "1751001000000" }
+    }
+  ]
+}

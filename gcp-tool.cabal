@@ -1,0 +1,86 @@
+cabal-version:      3.4
+name:               gcp-tool
+version:            0.1.0.0
+synopsis:           k9s-style TUI for Google Cloud Platform
+license:            BSD-3-Clause
+license-file:       LICENSE
+author:             Che-Yu Yang (楊哲宇)
+maintainer:         lhm.stu@gmail.com
+build-type:         Simple
+extra-doc-files:    CHANGELOG.md
+
+common warnings
+    ghc-options: -Wall
+    default-extensions: OverloadedStrings, MultiWayIf
+
+library
+    import:           warnings
+    hs-source-dirs:   src
+    exposed-modules:
+        Core.Assist
+        Core.Auth
+        Core.Detail
+        Core.Error
+        Core.Fmt
+        Core.Gcloud
+        Core.Http
+        Core.Json
+        Core.Registry
+        Core.Types
+        Services.BigQuery
+        Services.CloudRun
+        Services.Compute
+        Services.Logging
+        Services.Monitoring
+        UI.App
+        UI.Events
+        UI.State
+        UI.Theme
+        UI.Views
+    build-depends:
+        base ^>=4.22,
+        aeson ^>=2.3,
+        aeson-pretty,
+        brick ^>=2.12,
+        bytestring,
+        containers,
+        http-client,
+        http-client-tls,
+        http-types,
+        mtl,
+        process,
+        scientific,
+        text,
+        time,
+        vector,
+        vty ^>=6.6,
+        vty-crossplatform
+    default-language: GHC2024
+
+executable gcp-tool
+    import:           warnings
+    main-is:          Main.hs
+    hs-source-dirs:   app
+    -- -N2 讓 vty 輸入執行緒與網路 worker 各有 capability；-rtsopts 供診斷
+    ghc-options:      -threaded -rtsopts "-with-rtsopts=-N2"
+    build-depends:
+        base ^>=4.22,
+        containers,
+        gcp-tool,
+        http-client-tls,
+        text,
+        time
+    default-language: GHC2024
+
+test-suite gcp-tool-test
+    import:           warnings
+    type:             exitcode-stdio-1.0
+    main-is:          Main.hs
+    hs-source-dirs:   test
+    build-depends:
+        base ^>=4.22,
+        gcp-tool,
+        aeson,
+        bytestring,
+        text
+    default-language: GHC2024

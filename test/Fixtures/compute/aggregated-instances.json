@@ -1,0 +1,38 @@
+{
+  "kind": "compute#instanceAggregatedList",
+  "items": {
+    "zones/us-central1-a": {
+      "instances": [
+        {
+          "name": "web-1",
+          "zone": "https://www.googleapis.com/compute/v1/projects/demo/zones/us-central1-a",
+          "machineType": "https://www.googleapis.com/compute/v1/projects/demo/zones/us-central1-a/machineTypes/e2-medium",
+          "status": "RUNNING",
+          "creationTimestamp": "2026-06-01T10:00:00.000-07:00",
+          "networkInterfaces": [
+            {
+              "networkIP": "10.0.0.2",
+              "accessConfigs": [{ "natIP": "34.1.2.3" }]
+            }
+          ],
+          "selfLink": "https://www.googleapis.com/compute/v1/projects/demo/zones/us-central1-a/instances/web-1"
+        },
+        {
+          "name": "db-1",
+          "zone": "https://www.googleapis.com/compute/v1/projects/demo/zones/us-central1-a",
+          "machineType": "https://www.googleapis.com/compute/v1/projects/demo/zones/us-central1-a/machineTypes/n2-standard-4",
+          "status": "TERMINATED",
+          "creationTimestamp": "2026-05-15T08:30:00.000-07:00",
+          "networkInterfaces": [{ "networkIP": "10.0.0.3" }],
+          "selfLink": "https://www.googleapis.com/compute/v1/projects/demo/zones/us-central1-a/instances/db-1"
+        }
+      ]
+    },
+    "zones/us-central1-b": {
+      "warning": {
+        "code": "NO_RESULTS_ON_PAGE",
+        "message": "There are no results for scope 'zones/us-central1-b' on this page."
+      }
+    }
+  }
+}
