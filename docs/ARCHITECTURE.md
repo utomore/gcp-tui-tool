@@ -500,11 +500,44 @@ poll_override:                    # 覆寫個別 view 的輪詢秒數；0 = 停�
 待辦：向 GHC/vty 上游回報（附 `--probe` 對照與 SIGWINCH 觸發條件）；
 GHC 更新版釋出後重測。
 
-### 12.3 未來 TODO
+### 12.3 輸入與 Detail 導覽增強（2026-07-06）
+
+- ✅ **Detail 頁內搜尋**：`/` 開搜尋列、Enter 送出，命中行高亮（目前命中強底色），
+  `n`/`N` 循環命中並絕對捲動定位（每行高度 1，`vScrollToBeginning`+`vScrollBy`），
+  `Esc` 清除高亮。純函式 `Core.Detail.{displayLines,matchLines}` 保證搜尋索引與渲染一致。
+- ✅ **Detail 翻頁/跳轉**：PageUp/PageDown、`Ctrl-D`/`Ctrl-U` 半頁、`g`/`Home` 跳頂、
+  `G`/`End` 跳底（`vScrollToBeginning`/`vScrollToEnd`）。
+- ✅ **Palette 自動補全**：`:` 輸入時即時顯示符合前綴的別名候選；`Tab` 補到最長共同前綴
+  （唯一候選則補滿）。`Core.Json.commonPrefix` + `UI.State.paletteCandidates`。
+- ✅ **一鍵清除輸入**：`Ctrl-U` 在 palette / 過濾 / 查詢 / Detail 搜尋框皆清空整個輸入
+  （不受游標位置影響，比 brick 內建的 killToBOL 更明確）。
+
+### 12.4 巢狀資源鑽入（drill-down）與 i/Enter 分流（2026-07-06）
+
+- ✅ **`rvDrill :: Maybe Drill`**（`Core.Types`）：資源可宣告一個子資源。
+  `Drill { drillLabel, drillInto :: Row -> ResourceView }`——`drillInto` 以 closure
+  帶入父列識別資訊，回傳已 scoped 的子 view，其 `rvId` 含父 scope
+  （如 `bigquery.tables@AIA_test`）以區分快取。
+- ✅ **i / Enter 分流**：`i` = info，一律開 JSON detail；`Enter` = 有 `rvDrill` 則
+  鑽入子資源（`datasets → tables`），否則等同 `i`。滑鼠點選列同 `Enter`。
+- ✅ **動態 view 解析**：`St.stDrilled` 存放鑽入時建構的子 view，`findView` =
+  `stDrilled <|> stViews`；所有 fetch/渲染改走 `findView`。鑽入用 `pushScreen`
+  （Esc 可逐層返回），快取按子 `rvId` 保留。
+- ✅ **BigQuery tables**：`datasetsView.rvDrill` → `tablesForDataset`（tables.list，
+  欄位 TABLE/TYPE/CREATED）；`i` 走 tables.get 顯示 schema/numRows/numBytes。
+- 資料路徑以 `gcp-tool --probe` 驗證：`datasets`（106）→ 鑽入 `AIA_test` →
+  `tables`（8 rows）。`--probe` 會自動對可鑽入的 view 再跑一次子 view fetch。
+- ⚠️ 本次 TUI 視覺驗證受 §12.2 RTS 凍結阻擋（測試機當下 100% 重現，時鐘凍結、
+  切換後 fetch 全 0；`--probe` 無 vty 則全部正常）。試過 `-V0`、`-N1` 皆無效，
+  確認為上游 GHC 9.14.1 問題，非本功能迴歸（切換前的快取渲染與鑽入 hint 皆正常）。
+
+### 12.5 未來 TODO
 
 - Detail 樹狀節點折疊/展開（目前全展開）。
 - Monitoring 分頁與 PromQL（`timeSeries:query`）。
 - BigQuery jobs 加 `stateFilter` 快速鍵（RUNNING only）。
+- 查詢輸入框（logs/metrics filter）的語法自動補全（目前僅 palette 有補全）。
+- tables 再鑽入：table → 資料預覽（tabledata.list）。
 - BigQuery jobs 列表量大：必須用 `maxResults` + `stateFilter`，只抓近期 job。
 - Compute `aggregatedList` 回應巨大：用 `fields` partial response 減量。
 - 多帳號（非只多專案）切換：v1 不做，依賴 gcloud 目前的 active account。

@@ -8,6 +8,7 @@ module Core.Json
   , jIx
   , lastSeg
   , parseTime
+  , commonPrefix
   , tshow
   ) where
 
@@ -69,3 +70,10 @@ parseTime t = iso8601ParseM s <|> (zonedTimeToUTC <$> iso8601ParseM s)
 
 tshow :: (Show a) => a -> Text
 tshow = T.pack . show
+
+-- | 一組字串的最長共同前綴（自動補全用）。
+commonPrefix :: [Text] -> Text
+commonPrefix [] = ""
+commonPrefix (x : xs) = foldr take2 x xs
+  where
+    take2 a b = T.pack (map fst (takeWhile (uncurry (==)) (T.zip a b)))

@@ -8,20 +8,18 @@ import Brick.Widgets.Border (borderWithLabel)
 import Brick.Widgets.Center (centerLayer)
 import Brick.Widgets.Edit qualified as E
 import Brick.Widgets.List qualified as L
-import Data.Aeson qualified as A
-import Data.Aeson.Encode.Pretty (encodePretty)
 import Data.List (intersperse)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
-import Data.Text.Lazy qualified as TL
-import Data.Text.Lazy.Encoding qualified as TLE
 import Data.Time (UTCTime, defaultTimeLocale, diffUTCTime, formatTime)
 
-import Core.Detail (DLine (..), DVal (..), buildLines)
+import Core.Detail (DLine (..), DVal (..), buildLines, rawLines)
 import Core.Error (renderError)
 import Core.Fmt (sparkline)
+import Core.Json (tshow)
 import Core.Types
 import UI.State
 import UI.Theme
@@ -54,8 +52,8 @@ baseScreen st = go (stScreens st)
 
 bodyFor :: St -> Screen -> Widget Name
 bodyFor st = \case
-  ScrTable vid l _ -> gridWidget st (maybe [] rvColumns (Map.lookup vid (stViews st))) l
-  ScrDetail vid _ content rawMode -> detailBody st vid content rawMode
+  ScrTable vid l _ -> gridWidget st (maybe [] rvColumns (findView st vid)) l
+  ScrDetail dt -> detailBody st dt
   ScrQuery qv qs -> queryBody st qv qs
   s@(ScrConfirm {}) -> bodyFor st s -- 不會發生（baseScreen 已剝離）
   ScrHelp -> emptyWidget
@@ -135,14 +133,42 @@ queryBody st qv qs =
 
 -- Detail -------------------------------------------------------------------
 
-detailBody :: St -> Text -> A.Value -> Bool -> Widget Name
-detailBody st vid content rawMode
-  | rawMode = rawJsonBody content
-  | otherwise =
-      viewport DetailVP Vertical . vBox . map dlineWidget $
-        buildLines pinned content
+detailBody :: St -> DetailState -> Widget Name
+detailBody st dt =
+  vBox
+    [ searchBar dt
+    , viewport DetailVP Vertical (vBox lineWidgets)
+    ]
   where
-    pinned = maybe [] dsPinned (Map.lookup vid (stViews st) >>= rvDetailSchema)
+    pinned = maybe [] dsPinned (findView st (dtVid dt) >>= rvDetailSchema)
+    matchSet = Set.fromList (dtMatches dt)
+    curLine = case drop (dtCursor dt) (dtMatches dt) of
+      (x : _) -> Just x
+      _ -> Nothing
+    lineWidgets
+      | dtRaw dt = zipWith hl [0 ..] (map rawLineWidget (rawLines (dtContent dt)))
+      | otherwise = zipWith hl [0 ..] (map dlineWidget (buildLines pinned (dtContent dt)))
+    hl i w
+      | Just i == curLine = withDefAttr attrSearchCur w
+      | i `Set.member` matchSet = withDefAttr attrSearchHit w
+      | otherwise = w
+
+-- | 頁內搜尋列：輸入中顯示編輯器；已送出顯示 query 與命中計數。
+searchBar :: DetailState -> Widget Name
+searchBar dt = case dtSearchEd dt of
+  Just ed -> hBox [withAttr attrInfo (txt " 搜尋 / "), E.renderEditor (txt . T.concat) True ed]
+  Nothing
+    | T.null (dtQuery dt) -> emptyWidget
+    | otherwise ->
+        withAttr attrDim . txt $
+          " 搜尋:「" <> dtQuery dt <> "」  " <> matchCount <> "   n/N 切換 · Esc 清除"
+  where
+    matchCount
+      | null (dtMatches dt) = "無符合"
+      | otherwise = tshow (dtCursor dt + 1) <> "/" <> tshow (length (dtMatches dt))
+
+rawLineWidget :: Text -> Widget Name
+rawLineWidget l = txt (if T.null l then " " else l)
 
 dlineWidget :: DLine -> Widget Name
 dlineWidget (DLine ind mkey val) =
@@ -159,13 +185,6 @@ dlineWidget (DLine ind mkey val) =
       DBool b -> withAttr attrJsonBool (txt (if b then "true" else "false"))
       DNull -> withAttr attrDim (txt "null")
       DEmpty t -> withAttr attrDim (txt t)
-
-rawJsonBody :: A.Value -> Widget Name
-rawJsonBody content =
-  viewport DetailVP Vertical . vBox . map txt' . TL.lines $
-    TLE.decodeUtf8 (encodePretty content)
-  where
-    txt' l = txt (if TL.null l then " " else TL.toStrict l)
 
 -- Overlay ------------------------------------------------------------------
 
@@ -185,13 +204,17 @@ helpLayer st =
     vBox $
       map
         keyLine
-        [ (":", "command palette（view 別名 / project <id>）")
-        , ("/", "過濾目前表格")
-        , ("Enter", "檢視選取資源的詳細內容")
+        [ (":", "command palette（Tab 自動補全 / project <id>）")
+        , ("/", "過濾表格 / 或在 Detail 內搜尋 JSON")
+        , ("Enter", "進入巢狀子資源（如 datasets → tables），否則開 JSON")
+        , ("i", "顯示選取資源的 JSON（info）")
         , ("x", "Detail：樹狀 / 原始 JSON 切換")
-        , ("Esc", "返回上一層 / 取消輸入")
+        , ("n/N", "Detail：下一個 / 上一個搜尋命中")
+        , ("PgUp/PgDn", "Detail：翻頁；g/G 跳到頂 / 底")
+        , ("Ctrl-U", "清空目前輸入框")
+        , ("Esc", "返回上一層 / 取消輸入 / 清除搜尋")
         , ("r", "手動刷新")
-        , ("j/k ↑/↓", "移動選取")
+        , ("j/k ↑/↓", "移動選取 / 捲動")
         , ("g/G", "跳到最上 / 最下")
         , ("q", "離開")
         ]
@@ -225,15 +248,15 @@ topBar st =
     clock = T.pack (formatTime defaultTimeLocale "%H:%M:%S" (stNow st))
     (title, age) = case baseScreen st of
       ScrTable vid l _ ->
-        ( maybe vid rvTitle (Map.lookup vid (stViews st))
+        ( maybe vid rvTitle (findView st vid)
             <> "（" <> T.pack (show (length (L.listElements l))) <> "）"
         , ageOf vid
         )
-      ScrDetail vid row _ rawMode ->
-        ( maybe vid rvTitle (Map.lookup vid (stViews st))
+      ScrDetail dt ->
+        ( maybe (dtVid dt) rvTitle (Map.lookup (dtVid dt) (stViews st))
             <> " › "
-            <> shortKey row
-            <> (if rawMode then "  [raw]" else "")
+            <> shortKey (dtRow dt)
+            <> (if dtRaw dt then "  [raw]" else "")
         , ""
         )
       ScrQuery qv qs ->
@@ -251,8 +274,22 @@ topBar st =
 promptLine :: St -> Widget Name
 promptLine st = case stMode st of
   MNormal -> emptyWidget
-  MPalette ed -> hBox [withAttr attrInfo (txt " : "), E.renderEditor (txt . T.concat) True ed]
+  MPalette ed ->
+    vBox
+      [ hBox [withAttr attrInfo (txt " : "), E.renderEditor (txt . T.concat) True ed]
+      , paletteSuggest st (T.concat (E.getEditContents ed))
+      ]
   MFilter ed -> hBox [withAttr attrInfo (txt " / "), E.renderEditor (txt . T.concat) True ed]
+
+-- | palette 補全候選提示（Tab 補全）。
+paletteSuggest :: St -> Text -> Widget Name
+paletteSuggest st inp = case paletteCandidates st inp of
+  [] -> emptyWidget
+  cands ->
+    withAttr attrDim . txt $
+      "   " <> T.intercalate "  " (take 8 cands) <> more cands
+  where
+    more cs = if length cs > 8 then "  … (Tab 補全)" else "   (Tab 補全)"
 
 statusBar :: St -> Widget Name
 statusBar st = padRight Max (hBox [msgW, spinner])
@@ -271,8 +308,14 @@ statusBar st = padRight Max (hBox [msgW, spinner])
     hints = case topScreen st of
       ScrTable vid _ _ ->
         let acts = actionHints st vid
-         in " ?:說明  ::切換  /:過濾  r:刷新  q:離開" <> acts
-      ScrDetail {} -> " Esc:返回  j/k:捲動  x:樹狀/原始 JSON 切換"
+            nav = case findView st vid >>= rvDrill of
+              Just d -> "  Enter:進入" <> drillLabel d <> "  i:JSON"
+              Nothing -> "  i/Enter:JSON"
+         in " ?:說明  ::切換  /:過濾  r:刷新" <> nav <> acts <> "  q:離開"
+      ScrDetail dt
+        | isJust (dtSearchEd dt) -> " 輸入搜尋字串  Enter:執行  Ctrl-U:清空  Esc:取消"
+        | otherwise ->
+            " Esc:返回  /:搜尋  n/N:命中  j/k:捲動  PgUp/PgDn  g/G:頂/底  x:樹狀/原始"
       ScrConfirm {} -> " y:確認  n/Esc:取消"
       ScrQuery qv qs
         | qsFocusInput qs ->
@@ -286,7 +329,7 @@ statusBar st = padRight Max (hBox [msgW, spinner])
 actionHints :: St -> Text -> Text
 actionHints st vid
   | gcReadOnly (stCtx st) = ""
-  | otherwise = case Map.lookup vid (stViews st) of
+  | otherwise = case findView st vid of
       Nothing -> ""
       Just rv ->
         T.concat ["  " <> T.singleton (actKey a) <> ":" <> actName a | a <- rvActions rv]

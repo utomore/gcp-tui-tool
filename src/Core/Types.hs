@@ -9,6 +9,7 @@ module Core.Types
   , ColWidth (..)
   , Action (..)
   , DetailSchema (..)
+  , Drill (..)
   , ResourceView (..)
   , QueryView (..)
   , ServiceModule (..)
@@ -73,6 +74,14 @@ newtype DetailSchema = DetailSchema
   }
   deriving (Eq, Show)
 
+-- | 向下鑽入：某資源列（父）→ 子資源表。例：dataset → tables。
+-- drillInto 以 closure 帶入父列的識別資訊，回傳一個已 scoped 的子 ResourceView，
+-- 其 rvId 須含父 scope（如 "bigquery.tables@analytics"）以區分快取。
+data Drill = Drill
+  { drillLabel :: Text -- ^ 子資源名稱（提示用，如 "tables"）
+  , drillInto :: Row -> ResourceView -- ^ 依父列建構子 view
+  }
+
 -- | 一個「資源表」：模組的最小單位，對應 k9s 的一種資源畫面。
 data ResourceView = ResourceView
   { rvId :: Text -- ^ 全域唯一，格式 "服務.資源"
@@ -84,6 +93,7 @@ data ResourceView = ResourceView
   , rvActions :: [Action]
   , rvPollSec :: Maybe Int -- ^ Nothing = 只手動刷新
   , rvDetailSchema :: Maybe DetailSchema -- ^ Detail 畫面置頂欄位
+  , rvDrill :: Maybe Drill -- ^ Enter 可鑽入的子資源（Nothing = Enter 開 JSON）
   }
 
 -- | 「查詢型」畫面：使用者輸入查詢字串 → 結果表。

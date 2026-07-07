@@ -50,6 +50,7 @@ servicesView =
     , rvPollSec = Just 60
     , rvDetailSchema =
         Just (DetailSchema ["name", "uri", "terminalCondition", "latestReadyRevision", "updateTime"])
+    , rvDrill = Nothing
     }
 
 parseServicePages :: [Value] -> [Row]

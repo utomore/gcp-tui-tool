@@ -12,7 +12,7 @@ import Core.Assist (assistFromEnv)
 import Core.Auth (defaultProject, newTokenSource)
 import Core.Error (renderError)
 import Core.Registry (Index (..), buildIndex)
-import Core.Types (GcpContext (..), ResourceView (..))
+import Core.Types (Drill (..), GcpContext (..), ResourceView (..))
 import UI.App (runApp)
 
 main :: IO ()
@@ -49,22 +49,30 @@ main = do
     then probe ctx
     else runApp ctx
 
--- | 診斷模式：不進 TUI，對每個註冊的 view 跑一次 fetch 並計時。
+-- | 診斷模式：不進 TUI，對每個註冊的 view 跑一次 fetch 並計時；
+-- 若該 view 可鑽入（rvDrill），再以第一列鑽入子 view 跑一次，驗證鑽入資料路徑。
 probe :: GcpContext -> IO ()
 probe ctx = case buildIndex of
   Left e -> die (T.unpack e)
-  Right ix -> mapM_ probeOne (Map.toList (ixViews ix))
+  Right ix -> mapM_ (probeOne "") (Map.toList (ixViews ix))
   where
-    probeOne (vid, rv) = do
+    probeOne indent (vid, rv) = do
       t0 <- getCurrentTime
       r <- rvFetch rv ctx
       t1 <- getCurrentTime
       putStrLn $
-        T.unpack vid
+        indent
+          <> T.unpack vid
           <> "  "
           <> show (diffUTCTime t1 t0)
           <> "  "
           <> either (T.unpack . renderError) (\rows -> show (length rows) <> " rows") r
+      -- 有子資源 → 用第一列鑽入並再 fetch 一次
+      case (rvDrill rv, r) of
+        (Just d, Right (row : _)) -> do
+          let child = drillInto d row
+          probeOne (indent <> "  └ ") (rvId child, child)
+        _ -> pure ()
 
 valueAfter :: String -> [String] -> Maybe String
 valueAfter flag (a : b : rest)

@@ -4,14 +4,21 @@ module Core.Detail
   ( DLine (..)
   , DVal (..)
   , buildLines
+  , dlineText
+  , rawLines
+  , displayLines
+  , matchLines
   ) where
 
 import Data.Aeson (Value (..))
+import Data.Aeson.Encode.Pretty (encodePretty)
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KM
 import Data.Scientific (FPFormat (Fixed), formatScientific, isInteger, toRealFloat)
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Lazy qualified as TL
+import Data.Text.Lazy.Encoding qualified as TLE
 import Data.Vector qualified as V
 
 import Core.Fmt (fmtNum)
@@ -85,3 +92,40 @@ clip s0 =
    in if T.length s > 120
         then T.take 119 s <> "…"
         else s
+
+-- 搜尋 / 行文字 ---------------------------------------------------------------
+
+-- | 樹狀行的純文字（供搜尋比對；須與 UI.dlineWidget 的可見文字一致）。
+dlineText :: DLine -> Text
+dlineText (DLine ind mkey val) =
+  T.replicate (ind * 2) " " <> keyPart <> valPart
+  where
+    keyPart = case mkey of
+      Just "-" -> "- "
+      Just k -> k <> ": "
+      Nothing -> ""
+    valPart = case val of
+      DSection -> ""
+      DText t -> if T.null t then "\"\"" else t
+      DNum t -> t
+      DBool b -> if b then "true" else "false"
+      DNull -> "null"
+      DEmpty t -> t
+
+-- | 原始 JSON（aeson-pretty）逐行文字。
+rawLines :: Value -> [Text]
+rawLines = map TL.toStrict . TL.lines . TLE.decodeUtf8 . encodePretty
+
+-- | 目前模式（raw / 樹狀）下的顯示行文字；索引與 UI 渲染一致。
+displayLines :: Bool -> [Text] -> Value -> [Text]
+displayLines raw pinned content
+  | raw = rawLines content
+  | otherwise = map dlineText (buildLines pinned content)
+
+-- | 不分大小寫的子字串比對，回傳命中的行索引（0 起算）。
+matchLines :: Text -> [Text] -> [Int]
+matchLines q ls
+  | T.null needle = []
+  | otherwise = [i | (i, l) <- zip [0 ..] ls, needle `T.isInfixOf` T.toLower l]
+  where
+    needle = T.toLower (T.strip q)

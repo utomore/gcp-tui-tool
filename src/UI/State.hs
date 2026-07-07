@@ -5,11 +5,13 @@ module UI.State
   , Name (..)
   , Mode (..)
   , Screen (..)
+  , DetailState (..)
   , QueryState (..)
   , VStatus (..)
   , ViewData (..)
   , St (..)
   , emptyViewData
+  , newDetail
   , newQueryState
   , mkList
   , rebuildList
@@ -18,14 +20,19 @@ module UI.State
   , topScreen
   , replaceTop
   , screenViewId
+  , paletteCandidates
+  , findView
   ) where
 
 import Brick.BChan (BChan)
 import Brick.Widgets.Edit qualified as E
 import Brick.Widgets.List qualified as L
+import Control.Applicative ((<|>))
 import Control.Concurrent (ThreadId)
 import Data.Aeson qualified as A
+import Data.List (sort)
 import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Time (UTCTime)
@@ -58,6 +65,7 @@ data Name
   | QueryEd
   | QueryList
   | DetailVP
+  | DetailSearchEd
   deriving (Eq, Ord, Show)
 
 data Mode
@@ -67,10 +75,25 @@ data Mode
 
 data Screen
   = ScrTable Text (L.List Name Row) Text -- ^ viewId、列表、過濾字串
-  | ScrDetail Text Row A.Value Bool -- ^ viewId、列、顯示內容、raw JSON 模式
+  | ScrDetail DetailState
   | ScrConfirm Text Action Row -- ^ 待確認的危險操作
   | ScrQuery QueryView QueryState -- ^ 查詢型畫面（logs、metrics）
   | ScrHelp
+
+-- | Detail 畫面狀態：JSON 內容、raw/樹狀模式、頁內搜尋。
+data DetailState = DetailState
+  { dtVid :: Text
+  , dtRow :: Row
+  , dtContent :: A.Value -- ^ 目前顯示的 JSON（列表快取或 describe 補完）
+  , dtRaw :: Bool -- ^ True = 原始 JSON、False = 樹狀
+  , dtSearchEd :: Maybe (E.Editor Text Name) -- ^ Just = 搜尋輸入列開啟中
+  , dtQuery :: Text -- ^ 已送出的搜尋字串（空 = 無搜尋）
+  , dtMatches :: [Int] -- ^ 命中行索引（與顯示行一致）
+  , dtCursor :: Int -- ^ 目前命中（dtMatches 的索引）
+  }
+
+newDetail :: Text -> Row -> A.Value -> DetailState
+newDetail vid row content = DetailState vid row content False Nothing "" [] 0
 
 -- | 查詢畫面的內部狀態。
 data QueryState = QueryState
@@ -109,7 +132,8 @@ emptyViewData = ViewData [] Nothing VLoading
 data St = St
   { stCtx :: GcpContext
   , stChan :: BChan GcpEvent
-  , stViews :: Map Text ResourceView
+  , stViews :: Map Text ResourceView -- ^ 靜態註冊（palette/help）
+  , stDrilled :: Map Text ResourceView -- ^ 動態鑽入產生的子 view（keyed by rvId）
   , stQueries :: Map Text QueryView
   , stAliases :: Map Text Text
   , stScreens :: [Screen] -- ^ 導航堆疊，恆非空
@@ -159,11 +183,24 @@ replaceTop s st = case stScreens st of
   (_ : rest) -> st {stScreens = s : rest}
   [] -> st {stScreens = [s]}
 
+-- | palette 自動補全候選：符合目前輸入前綴的 view 別名與內建指令，已排序。
+paletteCandidates :: St -> Text -> [Text]
+paletteCandidates st inp
+  | T.null low = []
+  | otherwise = [n | n <- names, low `T.isPrefixOf` T.toLower n]
+  where
+    low = T.toLower (T.stripStart inp)
+    names = sort (Map.keys (stAliases st) <> ["project "])
+
+-- | 依 id 找 ResourceView：先查動態鑽入的，再查靜態註冊的。
+findView :: St -> Text -> Maybe ResourceView
+findView st vid = Map.lookup vid (stDrilled st) <|> Map.lookup vid (stViews st)
+
 -- | 目前畫面對應的 viewId（Help / Query 無）。
 screenViewId :: Screen -> Maybe Text
 screenViewId = \case
   ScrTable vid _ _ -> Just vid
-  ScrDetail vid _ _ _ -> Just vid
+  ScrDetail dt -> Just (dtVid dt)
   ScrConfirm vid _ _ -> Just vid
   ScrQuery _ _ -> Nothing
   ScrHelp -> Nothing

@@ -9,9 +9,11 @@ module UI.Theme
   , attrJsonKey
   , attrJsonNum
   , attrJsonBool
+  , attrSearchHit
+  , attrSearchCur
   ) where
 
-import Brick (AttrMap, AttrName, attrMap, attrName, fg, on)
+import Brick (AttrMap, AttrName, attrMap, attrName, bg, fg, on)
 import Brick.Widgets.Edit qualified as E
 import Brick.Widgets.List qualified as L
 import Graphics.Vty.Attributes
@@ -29,6 +31,12 @@ attrJsonKey, attrJsonNum, attrJsonBool :: AttrName
 attrJsonKey = attrName "json-key"
 attrJsonNum = attrName "json-num"
 attrJsonBool = attrName "json-bool"
+
+-- | 搜尋高亮：hit = 一般命中（只設背景，前景仍由內層 JSON 顏色決定）；
+-- cur = 目前命中（強背景）。以 withDefAttr 套用，讓內層前景色仍生效。
+attrSearchHit, attrSearchCur :: AttrName
+attrSearchHit = attrName "search-hit"
+attrSearchCur = attrName "search-cur"
 
 statusAttr :: StatusKind -> AttrName
 statusAttr = \case
@@ -54,6 +62,8 @@ theMap =
     , (attrJsonKey, fg cyan)
     , (attrJsonNum, fg yellow)
     , (attrJsonBool, fg magenta)
+    , (attrSearchHit, bg (rgbColor (60 :: Int) 60 0))
+    , (attrSearchCur, black `on` yellow)
     , (E.editAttr, defAttr)
     , (E.editFocusedAttr, defAttr)
     ]

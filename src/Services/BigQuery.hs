@@ -3,12 +3,14 @@ module Services.BigQuery
   ( bigqueryModule
   , parseDatasetPages
   , parseJobs
+  , parseTablePages
   ) where
 
 import Data.Aeson (Value, object)
 import Data.Maybe (fromMaybe, mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Time (UTCTime)
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
 import Text.Read (readMaybe)
 
@@ -63,6 +65,7 @@ datasetsView =
     , rvActions = []
     , rvPollSec = Nothing -- datasets 很少變動，手動刷新即可
     , rvDetailSchema = Just (DetailSchema ["datasetReference", "location", "access"])
+    , rvDrill = Just (Drill "tables" tablesForDataset) -- Enter → 該 dataset 的 tables
     }
 
 parseDatasetPages :: [Value] -> [Row]
@@ -77,6 +80,75 @@ parseDatasetPages = concatMap (maybe [] (mapMaybe dsRow) . jArray ["datasets"])
           , rowCells = [CellText dsId, CellText loc]
           , rowRaw = v
           }
+
+-- Tables（由 dataset 鑽入）-----------------------------------------------------
+
+-- | 依父 dataset 列建構其 tables 子 view（rvId 含 dataset scope 以區分快取）。
+tablesForDataset :: Row -> ResourceView
+tablesForDataset dsRow =
+  ResourceView
+    { rvId = "bigquery.tables@" <> dsId
+    , rvTitle = "BigQuery Tables · " <> dsId
+    , rvAliases = [] -- 動態 view，不進 palette
+    , rvColumns =
+        [ Column "TABLE" Expand
+        , Column "TYPE" (Fixed 18)
+        , Column "CREATED" (Fixed 7)
+        ]
+    , rvFetch = \ctx -> do
+        pages <-
+          getPaginated
+            ctx
+            ( "https://bigquery.googleapis.com/bigquery/v2/projects/"
+                <> gcProject ctx
+                <> "/datasets/"
+                <> dsId
+                <> "/tables?maxResults=300"
+            )
+        pure (parseTablePages <$> pages)
+    , rvDescribe = \ctx r ->
+        -- tables.get 才有 schema、numRows、numBytes
+        case jText ["tableReference", "tableId"] (rowRaw r) of
+          Just tid ->
+            getJSON
+              ctx
+              ( "https://bigquery.googleapis.com/bigquery/v2/projects/"
+                  <> gcProject ctx
+                  <> "/datasets/"
+                  <> dsId
+                  <> "/tables/"
+                  <> tid
+              )
+          Nothing -> pure (Right (rowRaw r))
+    , rvActions = []
+    , rvPollSec = Nothing
+    , rvDetailSchema =
+        Just (DetailSchema ["tableReference", "type", "numRows", "numBytes", "schema", "creationTime"])
+    , rvDrill = Nothing
+    }
+  where
+    dsId = fromMaybe "?" (jText ["datasetReference", "datasetId"] (rowRaw dsRow))
+
+parseTablePages :: [Value] -> [Row]
+parseTablePages = concatMap (maybe [] (mapMaybe tblRow) . jArray ["tables"])
+  where
+    tblRow v = do
+      tid <- jText ["tableReference", "tableId"] v
+      let typ = fromMaybe "TABLE" (jText ["type"] v)
+          created = maybe (CellText "-") CellTime (jText ["creationTime"] v >>= epochMs)
+      pure
+        Row
+          { rowKey = fromMaybe tid (jText ["id"] v)
+          , rowCells = [CellText tid, CellStatus (tableKind typ) typ, created]
+          , rowRaw = v
+          }
+    tableKind = \case
+      "TABLE" -> StOk
+      "VIEW" -> StPending
+      "MATERIALIZED_VIEW" -> StPending
+      "EXTERNAL" -> StWarn
+      "SNAPSHOT" -> StWarn
+      _ -> StWarn
 
 -- Jobs ------------------------------------------------------------------------
 
@@ -120,6 +192,7 @@ jobsView =
     , rvPollSec = Just 30
     , rvDetailSchema =
         Just (DetailSchema ["jobReference", "status", "statistics", "configuration", "user_email"])
+    , rvDrill = Nothing
     }
 
 parseJobs :: Value -> [Row]
@@ -139,17 +212,19 @@ parseJobs = maybe [] (mapMaybe jobRow) . jArray ["jobs"]
           user = fromMaybe "-" (jText ["user_email"] v)
           age =
             maybe (CellText "-") CellTime $
-              jText ["statistics", "creationTime"] v >>= parseEpochMs
+              jText ["statistics", "creationTime"] v >>= epochMs
       pure
         Row
           { rowKey = fromMaybe jid (jText ["id"] v)
           , rowCells = [CellText jid, CellText jtype, CellStatus kind stateTxt, CellText user, age]
           , rowRaw = v
           }
-    -- BigQuery 的時間是「毫秒 epoch 字串」
-    parseEpochMs t = do
-      ms <- readMaybe (T.unpack t) :: Maybe Integer
-      pure (posixSecondsToUTCTime (fromIntegral ms / 1000))
+
+-- | BigQuery 的時間戳是「毫秒 epoch 字串」。
+epochMs :: Text -> Maybe UTCTime
+epochMs t = do
+  ms <- readMaybe (T.unpack t) :: Maybe Integer
+  pure (posixSecondsToUTCTime (fromIntegral ms / 1000))
 
 cancelJob :: GcpContext -> Row -> IO (Either GcpError Text)
 cancelJob ctx row = do
