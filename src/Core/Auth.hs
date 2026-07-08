@@ -2,10 +2,12 @@
 module Core.Auth
   ( newTokenSource
   , defaultProject
+  , listProjects
   ) where
 
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.Text (Text)
+import Data.Text qualified as T
 import Data.Time (UTCTime, addUTCTime, getCurrentTime)
 
 import Core.Error (GcpError (..), renderError)
@@ -27,6 +29,13 @@ newTokenSource = do
             writeIORef ref (Just (tok, addUTCTime 3000 now)) -- 50 分鐘
             pure (Right tok)
           Left e -> pure (Left (AuthError (renderError e)))
+
+-- | 列出可存取的 GCP 專案 ID（供命令選單的專案切換器）。
+-- 依架構文件 §2 屬 gcloud 少數特例（與 defaultProject 同性質）。
+listProjects :: IO (Either GcpError [Text])
+listProjects = do
+  r <- runGcloud ["projects", "list", "--format=value(projectId)", "--sort-by=projectId"]
+  pure (fmap (filter (not . T.null) . map T.strip . T.lines) r)
 
 -- | gcloud 目前設定的預設專案。
 defaultProject :: IO (Either GcpError Text)

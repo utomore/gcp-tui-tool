@@ -1,0 +1,197 @@
+{
+  "kind": "compute#networkList",
+  "id": "projects/cacafly-poc/global/networks",
+  "items": [
+    {
+      "kind": "compute#network",
+      "id": "7782636388728446090",
+      "creationTimestamp": "2025-08-14T01:46:29.526-07:00",
+      "name": "apigee-env",
+      "description": "for test apigee",
+      "selfLink": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/networks/apigee-env",
+      "selfLinkWithId": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/networks/7782636388728446090",
+      "autoCreateSubnetworks": false,
+      "subnetworks": [
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/asia-east1/subnetworks/vm-subnet-1",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/asia-east1/subnetworks/for-lb-proxy"
+      ],
+      "peerings": [
+        {
+          "name": "servicenetworking-googleapis-com",
+          "network": "https://www.googleapis.com/compute/v1/projects/fc73ff94d330a8befp-tp/global/networks/servicenetworking",
+          "state": "ACTIVE",
+          "stateDetails": "[2025-10-26T16:20:24.571-07:00]: Connected.",
+          "autoCreateRoutes": true,
+          "exportCustomRoutes": false,
+          "importCustomRoutes": false,
+          "exchangeSubnetRoutes": true,
+          "exportSubnetRoutesWithPublicIp": false,
+          "importSubnetRoutesWithPublicIp": false,
+          "stackType": "IPV4_ONLY",
+          "updateStrategy": "INDEPENDENT",
+          "connectionStatus": {
+            "updateStrategy": "INDEPENDENT",
+            "trafficConfiguration": {
+              "stackType": "IPV4_ONLY",
+              "importCustomRoutesFromPeer": false,
+              "exportCustomRoutesToPeer": false,
+              "importSubnetRoutesWithPublicIpFromPeer": false,
+              "exportSubnetRoutesWithPublicIpToPeer": false
+            }
+          }
+        }
+      ],
+      "routingConfig": {
+        "routingMode": "GLOBAL",
+        "bgpBestPathSelectionMode": "LEGACY"
+      },
+      "mtu": 1460,
+      "networkFirewallPolicyEnforcementOrder": "AFTER_CLASSIC_FIREWALL"
+    },
+    {
+      "kind": "compute#network",
+      "id": "8379514118602948849",
+      "creationTimestamp": "2022-09-11T22:05:34.914-07:00",
+      "name": "default",
+      "description": "Default network for the project",
+      "selfLink": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/networks/default",
+      "selfLinkWithId": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/networks/8379514118602948849",
+      "autoCreateSubnetworks": true,
+      "subnetworks": [
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/africa-south1/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/asia-east1/subnetworks/aet-asiaeast1-cloud--function--connector-sbnt",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/southamerica-west1/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/europe-west6/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/europe-west3/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/me-central2/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/northamerica-northeast2/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/europe-central2/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/europe-west2/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/europe-west12/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/southamerica-east1/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/europe-west4/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/asia-southeast1/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/me-central1/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/australia-southeast1/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/us-east7/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/us-west1/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/asia-northeast1/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/me-west1/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/northamerica-northeast1/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/asia-south2/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/europe-west1/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/asia-east1/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/us-west2/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/europe-north2/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/europe-west8/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/asia-south1/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/europe-west9/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/us-south1/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/europe-west10/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/asia-southeast3/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/asia-east2/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/us-east1/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/us-central1/subnetworks/internal-network",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/europe-north1/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/us-central1/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/asia-east1/subnetworks/internal-lb-subnet",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/australia-southeast2/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/us-east4/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/us-west3/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/us-east5/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/northamerica-south1/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/asia-northeast2/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/asia-northeast3/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/us-west8/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/us-west4/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/asia-southeast2/subnetworks/default",
+        "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/europe-southwest1/subnetworks/default"
+      ],
+      "peerings": [
+        {
+          "name": "filestore-peer-157223669480",
+          "network": "https://www.googleapis.com/compute/v1/projects/ybb347db97f7055f6p-tp/global/networks/default-2309458234058",
+          "state": "ACTIVE",
+          "stateDetails": "[2025-10-26T11:29:20.630-07:00]: Connected.",
+          "autoCreateRoutes": true,
+          "exportCustomRoutes": true,
+          "importCustomRoutes": true,
+          "exchangeSubnetRoutes": true,
+          "exportSubnetRoutesWithPublicIp": true,
+          "importSubnetRoutesWithPublicIp": true,
+          "stackType": "IPV4_ONLY",
+          "updateStrategy": "INDEPENDENT",
+          "connectionStatus": {
+            "updateStrategy": "INDEPENDENT",
+            "trafficConfiguration": {
+              "stackType": "IPV4_ONLY",
+              "importCustomRoutesFromPeer": true,
+              "exportCustomRoutesToPeer": true,
+              "importSubnetRoutesWithPublicIpFromPeer": true,
+              "exportSubnetRoutesWithPublicIpToPeer": true
+            }
+          }
+        },
+        {
+          "name": "peering-cce9853a403ad4e86p-tp-default",
+          "network": "https://www.googleapis.com/compute/v1/projects/107162439823/global/networks/network",
+          "state": "INACTIVE",
+          "stateDetails": "[2025-05-20T22:09:05.937-07:00]: Peer network tried to connect and failed.",
+          "autoCreateRoutes": true,
+          "exportCustomRoutes": true,
+          "importCustomRoutes": true,
+          "exchangeSubnetRoutes": true,
+          "exportSubnetRoutesWithPublicIp": true,
+          "importSubnetRoutesWithPublicIp": false,
+          "stackType": "IPV4_ONLY",
+          "updateStrategy": "INDEPENDENT"
+        },
+        {
+          "name": "peering111",
+          "network": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/networks/failvpc",
+          "state": "INACTIVE",
+          "stateDetails": "[2025-05-20T22:09:05.937-07:00]: Peer network tried to connect and failed.",
+          "autoCreateRoutes": true,
+          "exportCustomRoutes": false,
+          "importCustomRoutes": false,
+          "exchangeSubnetRoutes": true,
+          "exportSubnetRoutesWithPublicIp": true,
+          "importSubnetRoutesWithPublicIp": false,
+          "stackType": "IPV4_ONLY",
+          "updateStrategy": "INDEPENDENT"
+        },
+        {
+          "name": "servicenetworking-googleapis-com",
+          "network": "https://www.googleapis.com/compute/v1/projects/x7152a34a204936f4p-tp/global/networks/servicenetworking",
+          "state": "ACTIVE",
+          "stateDetails": "[2026-06-01T02:26:03.711-07:00]: Connected.",
+          "autoCreateRoutes": true,
+          "exportCustomRoutes": false,
+          "importCustomRoutes": false,
+          "exchangeSubnetRoutes": true,
+          "exportSubnetRoutesWithPublicIp": false,
+          "importSubnetRoutesWithPublicIp": false,
+          "stackType": "IPV4_ONLY",
+          "updateStrategy": "INDEPENDENT",
+          "connectionStatus": {
+            "updateStrategy": "INDEPENDENT",
+            "trafficConfiguration": {
+              "stackType": "IPV4_ONLY",
+              "importCustomRoutesFromPeer": false,
+              "exportCustomRoutesToPeer": false,
+              "importSubnetRoutesWithPublicIpFromPeer": false,
+              "exportSubnetRoutesWithPublicIpToPeer": false
+            }
+          }
+        }
+      ],
+      "routingConfig": {
+        "routingMode": "REGIONAL",
+        "bgpBestPathSelectionMode": "LEGACY"
+      },
+      "networkFirewallPolicyEnforcementOrder": "AFTER_CLASSIC_FIREWALL"
+    }
+  ],
+  "nextPageToken": "CjsIy4jj2Pe_lQM6MAoCGAEKAiAACgIYAgoHIJqZnKm7HwoCGA0KCSoHZGVmYXVsdAoKIPGBzO2b9oCldA==",
+  "selfLink": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/networks"
+}

@@ -1,0 +1,22 @@
+{
+  "items": {
+    "global": {
+      "targetHttpsProxies": [
+        {
+          "kind": "compute#targetHttpsProxy",
+          "id": "8441532226473557428",
+          "creationTimestamp": "2025-06-23T23:19:07.177-07:00",
+          "name": "wowprime-demo-lb-target-proxy-2",
+          "selfLink": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/targetHttpsProxies/wowprime-demo-lb-target-proxy-2",
+          "urlMap": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/urlMaps/wowprime-demo-lb",
+          "sslCertificates": [
+            "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/sslCertificates/wowprime-demo-cert2"
+          ],
+          "quicOverride": "NONE",
+          "fingerprint": "3j4rYtx2dCY=",
+          "tlsEarlyData": "DISABLED"
+        }
+      ]
+    }
+  }
+}

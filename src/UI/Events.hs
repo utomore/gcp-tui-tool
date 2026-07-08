@@ -38,9 +38,10 @@ import Data.Time (NominalDiffTime, diffUTCTime)
 import Data.Vector qualified as V
 import Graphics.Vty qualified as Vty
 
+import Core.Auth (listProjects)
 import Core.Detail (displayLines, matchLines)
 import Core.Error (GcpError (..), renderError)
-import Core.Json (commonPrefix, tshow)
+import Core.Json (tshow)
 import Core.Types
 import UI.State
 
@@ -74,7 +75,7 @@ handleEvent = \case
   VtyEvent vev -> do
     mode <- gets stMode
     case mode of
-      MPalette ed -> handlePalette ed vev
+      MPalette ps -> handlePalette ps vev
       MFilter ed -> handleFilter ed vev
       MNormal -> handleNormal vev
   _ -> pure ()
@@ -145,6 +146,13 @@ handleApp = \case
               modify (replaceTop (ScrDetail dt'))
             Left e -> setMsg True ("載入完整資料失敗（顯示列表快取）：" <> renderError e)
       _ -> pure () -- 使用者已離開該畫面，丟棄結果
+  ProjectsDone res ->
+    modify $ \st ->
+      st
+        { stProjects = case res of
+            Right ps -> PLReady ps
+            Left e -> PLFailed (renderError e)
+        }
   AssistDone qid res -> do
     scr <- gets topScreen
     case scr of
@@ -290,72 +298,121 @@ handleNormal :: Vty.Event -> EventM Name St ()
 handleNormal (Vty.EvKey key mods) = do
   modify (\st -> st {stMsg = Nothing})
   scr <- gets topScreen
-  case scr of
-    ScrQuery qv qs -> handleQueryKey qv qs key mods
-    ScrConfirm vid act row -> case key of
-      Vty.KChar 'y' -> popScreen >> runActionNow vid act row
-      Vty.KEnter -> popScreen >> runActionNow vid act row
-      Vty.KChar 'n' -> popScreen
-      Vty.KEsc -> popScreen
-      _ -> pure ()
-    ScrHelp
-      | key `elem` [Vty.KEsc, Vty.KChar 'q', Vty.KChar '?'] -> popScreen
-      | otherwise -> pure ()
-    ScrDetail dt
-      | Just ed <- dtSearchEd dt -> handleDetailSearch dt ed key mods
-      | otherwise -> case key of
-          Vty.KEsc
-            | not (T.null (dtQuery dt)) -> -- Esc 先清除搜尋高亮，再返回
-                modify (replaceTop (ScrDetail dt {dtQuery = "", dtMatches = [], dtCursor = 0}))
-            | otherwise -> popScreen
-          Vty.KChar 'q' -> halt
-          Vty.KChar 'x' -> toggleDetailRaw dt
-          Vty.KChar '/' -> openDetailSearch dt
-          Vty.KChar 'n' -> detailJump dt 1
-          Vty.KChar 'N' -> detailJump dt (-1)
-          Vty.KChar 'j' -> vScrollBy dvp 1
-          Vty.KChar 'k' -> vScrollBy dvp (-1)
-          Vty.KDown -> vScrollBy dvp 1
-          Vty.KUp -> vScrollBy dvp (-1)
-          Vty.KPageDown -> vScrollBy dvp pageStep
-          Vty.KPageUp -> vScrollBy dvp (negate pageStep)
-          Vty.KChar 'd' | Vty.MCtrl `elem` mods -> vScrollBy dvp (pageStep `div` 2)
-          Vty.KChar 'u' | Vty.MCtrl `elem` mods -> vScrollBy dvp (negate (pageStep `div` 2))
-          Vty.KChar 'g' -> vScrollToBeginning dvp
-          Vty.KHome -> vScrollToBeginning dvp
-          Vty.KChar 'G' -> vScrollToEnd dvp
-          Vty.KEnd -> vScrollToEnd dvp
-          _ -> pure ()
-    ScrTable vid l flt -> case key of
-      Vty.KChar 'q' -> halt
-      Vty.KChar '?' -> pushScreen ScrHelp
-      Vty.KChar ':' ->
-        modify (\st -> st {stMode = MPalette (E.editorText PaletteEd (Just 1) "")})
-      Vty.KChar '/' ->
-        modify (\st -> st {stMode = MFilter (E.editorText FilterEd (Just 1) flt)})
-      Vty.KChar 'r' -> forceFetch vid -- 強制：卡住的 fetch 也能重來
-      Vty.KEsc
-        | not (T.null flt) -> setTableFilter ""
-        | otherwise -> popScreen
-      Vty.KEnter -> enterOrDrill -- 有子資源則鑽入，否則開 JSON
-      Vty.KChar 'i' -> enterDetail -- info：一律開 JSON
-      Vty.KChar 'j' -> navList (L.listMoveBy 1)
-      Vty.KChar 'k' -> navList (L.listMoveBy (-1))
-      Vty.KDown -> navList (L.listMoveBy 1)
-      Vty.KUp -> navList (L.listMoveBy (-1))
-      Vty.KPageDown -> navList (L.listMoveBy 15)
-      Vty.KPageUp -> navList (L.listMoveBy (-15))
-      Vty.KChar 'g' -> navList (L.listMoveTo 0)
-      Vty.KHome -> navList (L.listMoveTo 0)
-      Vty.KChar 'G' -> navList gotoEnd
-      Vty.KEnd -> navList gotoEnd
-      Vty.KChar c -> tryAction vid l c
-      _ -> pure ()
+  if canOpenPalette scr && paletteOpenKey key mods
+    then openPalette (openSigil key)
+    else case scr of
+      ScrQuery qv qs -> handleQueryKey qv qs key mods
+      ScrConfirm vid act row -> case key of
+        Vty.KChar 'y' -> popScreen >> runActionNow vid act row
+        Vty.KEnter -> popScreen >> runActionNow vid act row
+        Vty.KChar 'n' -> popScreen
+        Vty.KEsc -> popScreen
+        _ -> pure ()
+      ScrQuitConfirm -> case key of
+        Vty.KChar 'y' -> halt
+        Vty.KEnter -> halt
+        Vty.KChar 'q' -> halt
+        Vty.KChar 'n' -> popScreen
+        Vty.KEsc -> popScreen
+        _ -> pure ()
+      ScrHelp
+        | key `elem` [Vty.KEsc, Vty.KChar 'q', Vty.KChar '?'] -> popScreen
+        | otherwise -> pure ()
+      ScrDetail dt
+        | Just ed <- dtSearchEd dt -> handleDetailSearch dt ed key mods
+        | otherwise -> case key of
+            Vty.KEsc
+              | not (T.null (dtQuery dt)) -> -- Esc 先清除搜尋高亮，再返回
+                  modify (replaceTop (ScrDetail dt {dtQuery = "", dtMatches = [], dtCursor = 0}))
+              | otherwise -> popScreen
+            Vty.KChar 'q' -> askQuit
+            Vty.KChar 'x' -> toggleDetailRaw dt
+            Vty.KChar '/' -> openDetailSearch dt
+            Vty.KChar 'n' -> detailJump dt 1
+            Vty.KChar 'N' -> detailJump dt (-1)
+            Vty.KChar 'j' -> vScrollBy dvp 1
+            Vty.KChar 'k' -> vScrollBy dvp (-1)
+            Vty.KDown -> vScrollBy dvp 1
+            Vty.KUp -> vScrollBy dvp (-1)
+            Vty.KPageDown -> vScrollBy dvp pageStep
+            Vty.KPageUp -> vScrollBy dvp (negate pageStep)
+            Vty.KChar 'd' | Vty.MCtrl `elem` mods -> vScrollBy dvp (pageStep `div` 2)
+            Vty.KChar 'u' | Vty.MCtrl `elem` mods -> vScrollBy dvp (negate (pageStep `div` 2))
+            Vty.KChar 'g' -> vScrollToBeginning dvp
+            Vty.KHome -> vScrollToBeginning dvp
+            Vty.KChar 'G' -> vScrollToEnd dvp
+            Vty.KEnd -> vScrollToEnd dvp
+            _ -> pure ()
+      ScrTable vid l flt -> case key of
+        Vty.KChar 'q' -> askQuit
+        Vty.KChar '?' -> pushScreen ScrHelp
+        Vty.KChar '/' ->
+          -- 帶入目前過濾字串加空白，直接接續輸入下一層關鍵字（nested 過濾）
+          modify (\st -> st {stMode = MFilter (mkEditor FilterEd (if T.null flt then "" else flt <> " "))})
+        Vty.KChar 'r' -> forceFetch vid -- 強制：卡住的 fetch 也能重來
+        Vty.KEsc
+          | not (T.null flt) -> commitFilter "" -- 一次清掉整串過濾
+          | otherwise -> popScreen
+        Vty.KEnter -> enterOrDrill -- 有子資源則鑽入，否則開 JSON
+        Vty.KChar 'i' -> enterDetail -- info：一律開 JSON
+        Vty.KChar 'j' -> navList (L.listMoveBy 1)
+        Vty.KChar 'k' -> navList (L.listMoveBy (-1))
+        Vty.KDown -> navList (L.listMoveBy 1)
+        Vty.KUp -> navList (L.listMoveBy (-1))
+        Vty.KPageDown -> navList (L.listMoveBy 15)
+        Vty.KPageUp -> navList (L.listMoveBy (-15))
+        Vty.KChar 'g' -> navList (L.listMoveTo 0)
+        Vty.KHome -> navList (L.listMoveTo 0)
+        Vty.KChar 'G' -> navList gotoEnd
+        Vty.KEnd -> navList gotoEnd
+        Vty.KChar c -> tryAction vid l c
+        _ -> pure ()
   where
     gotoEnd lst = L.listMoveTo (max 0 (V.length (L.listElements lst) - 1)) lst
     dvp = viewportScroll DetailVP
     pageStep = 20 :: Int
 handleNormal _ = pure ()
+
+-- | 哪些畫面允許用 `:` / Ctrl-P 叫出命令選單（輸入中的畫面不攔截）。
+canOpenPalette :: Screen -> Bool
+canOpenPalette = \case
+  ScrTable {} -> True
+  ScrDetail dt -> not (isJust (dtSearchEd dt))
+  ScrQuery _ qs -> not (qsFocusInput qs)
+  _ -> False
+
+-- | 叫出命令選單的按鍵：`:` 模組、`%` 專案（直接開專案切換器）、Ctrl-P（VSCode 風格）。
+paletteOpenKey :: Vty.Key -> [Vty.Modifier] -> Bool
+paletteOpenKey (Vty.KChar ':') mods = Vty.MCtrl `notElem` mods -- `:`（含 Shift）叫出
+paletteOpenKey (Vty.KChar '%') mods = Vty.MCtrl `notElem` mods -- `%` 直接開專案切換器
+paletteOpenKey (Vty.KChar 'p') mods = Vty.MCtrl `elem` mods -- Ctrl-P
+paletteOpenKey _ _ = False
+
+-- | 開啟時的初始模式符號：`%` 進專案模式，其餘（`:` / Ctrl-P）進模組模式。
+openSigil :: Vty.Key -> Char
+openSigil (Vty.KChar '%') = '%'
+openSigil _ = ':'
+
+openPalette :: Char -> EventM Name St ()
+openPalette sig = do
+  modify (\st -> st {stMode = MPalette (PaletteState sig (mkEditor PaletteEd "") 0)})
+  ensureProjects
+
+-- | 進入 % 專案模式且清單尚未載入時，於背景以 gcloud 抓取專案清單（只抓一次）。
+ensureProjects :: EventM Name St ()
+ensureProjects = do
+  st <- get
+  case stMode st of
+    MPalette ps
+      | plSigil ps == '%'
+      , stProjects st == PLUnloaded -> do
+          modify (\s -> s {stProjects = PLLoading})
+          void (liftIO (forkWorker (stChan st) listProjects ProjectsDone))
+    _ -> pure ()
+
+-- | palette 過濾字串（不含符號）。
+paletteText :: PaletteState -> Text
+paletteText ps = T.concat (E.getEditContents (plEditor ps))
 
 tryAction :: Text -> L.List Name Row -> Char -> EventM Name St ()
 tryAction vid l c = do
@@ -540,7 +597,7 @@ handleQueryKey qv qs key mods
         updateQuery qs {qsEditor = ed'}
   | otherwise = case key of
       Vty.KEsc -> popScreen
-      Vty.KChar 'q' -> halt
+      Vty.KChar 'q' -> askQuit
       Vty.KChar 'e' -> updateQuery qs {qsFocusInput = True} -- 編輯查詢
       Vty.KChar '/' -> updateQuery qs {qsFocusInput = True}
       Vty.KChar 'r' -> case qsLastQuery qs of
@@ -612,41 +669,91 @@ runQuery qv qs input = do
 
 -- Command palette -------------------------------------------------------------
 
-handlePalette :: E.Editor Text Name -> Vty.Event -> EventM Name St ()
-handlePalette ed vev = case vev of
+handlePalette :: PaletteState -> Vty.Event -> EventM Name St ()
+handlePalette ps vev = case vev of
   Vty.EvKey Vty.KEsc [] -> modify (\st -> st {stMode = MNormal})
   Vty.EvKey Vty.KEnter [] -> do
-    modify (\st -> st {stMode = MNormal})
-    execPalette (T.strip (T.concat (E.getEditContents ed)))
-  Vty.EvKey (Vty.KChar 'u') [Vty.MCtrl] -> -- 一鍵清空
-    modify (\st -> st {stMode = MPalette (mkEditor PaletteEd "")})
-  Vty.EvKey (Vty.KChar '\t') [] -> do -- Tab 自動補全
     st <- get
-    let inp = T.concat (E.getEditContents ed)
-        new = case paletteCandidates st inp of
-          [] -> inp
-          [only] -> only -- 唯一 → 補滿
-          cands ->
-            let lcp = commonPrefix cands -- 多個 → 補到共同前綴
-             in if T.length lcp > T.length inp then lcp else inp
-    modify (\s -> s {stMode = MPalette (mkEditor PaletteEd new)})
+    modify (\s -> s {stMode = MNormal})
+    execPalette st ps
+  Vty.EvKey Vty.KUp [] -> moveSel ps (-1)
+  Vty.EvKey Vty.KDown [] -> moveSel ps 1
+  Vty.EvKey (Vty.KChar 'p') [Vty.MCtrl] -> moveSel ps (-1)
+  Vty.EvKey (Vty.KChar 'n') [Vty.MCtrl] -> moveSel ps 1
+  Vty.EvKey (Vty.KChar 'u') [Vty.MCtrl] -> -- 一鍵清空過濾字串
+    setPalette ps {plEditor = mkEditor PaletteEd "", plSel = 0}
+  Vty.EvKey (Vty.KChar c) []
+    | isPaletteSigil c
+    , T.null (paletteText ps) -> do -- 空過濾時輸入符號 = 切換模式（符號只進提示，不進輸入框）
+        setPalette ps {plSigil = c, plSel = 0}
+        ensureProjects
+  Vty.EvKey Vty.KBS []
+    | T.null (paletteText ps)
+    , plSigil ps /= ':' -> -- 空過濾時 Backspace = 退回模組模式
+        setPalette ps {plSigil = ':', plSel = 0}
+  Vty.EvKey (Vty.KChar '\t') [] -> do -- Tab 補全到反白候選（只填過濾字串）
+    st <- get
+    case drop (plSel ps) (paletteItems st (plSigil ps) (paletteText ps)) of
+      (it : _) -> setPalette ps {plEditor = mkEditor PaletteEd (piId it), plSel = 0}
+      [] -> pure ()
   _ -> do
-    (ed', _) <- nestEventM ed (E.handleEditorEvent (VtyEvent vev :: BrickEvent Name GcpEvent))
-    modify (\st -> st {stMode = MPalette ed'})
+    (ed', _) <- nestEventM (plEditor ps) (E.handleEditorEvent (VtyEvent vev :: BrickEvent Name GcpEvent))
+    setPalette ps {plEditor = ed', plSel = 0} -- 輸入改變 → 反白回到第一項
 
-execPalette :: Text -> EventM Name St ()
-execPalette input
-  | T.null input = pure ()
-  | Just rest <- T.stripPrefix "project " input = switchProject (T.strip rest)
-  | otherwise = do
-      st <- get
-      case Map.lookup input (stAliases st) of
-        Nothing -> setMsg True ("找不到 view：" <> input <> "（按 ? 查看清單）")
-        Just tid
-          | Map.member tid (stViews st) -> switchView tid
-          | otherwise -> case Map.lookup tid (stQueries st) of
-              Just qv -> pushScreen (ScrQuery qv newQueryState)
-              Nothing -> setMsg True ("找不到 view：" <> input)
+setPalette :: PaletteState -> EventM Name St ()
+setPalette ps = modify (\st -> st {stMode = MPalette ps})
+
+-- | 上下移動反白候選（循環）。
+moveSel :: PaletteState -> Int -> EventM Name St ()
+moveSel ps d = do
+  st <- get
+  let n = length (paletteItems st (plSigil ps) (paletteText ps))
+      sel' = if n == 0 then 0 else (plSel ps + d) `mod` n
+  setPalette ps {plSel = sel'}
+
+-- | 執行選單：分派反白的候選；% 專案模式下若無符合但有輸入，則直接切到該 ID。
+execPalette :: St -> PaletteState -> EventM Name St ()
+execPalette st ps =
+  case drop (plSel ps) (paletteItems st sig flt) of
+    (it : _) -> dispatchItem it
+    []
+      | sig == '%', not (T.null flt) -> switchProject flt -- 清單外的 ID 也能直接切
+      | T.null flt -> pure () -- 尚無輸入（或清單載入中），忽略
+      | otherwise -> setMsg True ("找不到符合「" <> flt <> "」的項目（按 ? 查看清單）")
+  where
+    sig = plSigil ps
+    flt = T.strip (paletteText ps)
+
+-- | 依候選類別執行對應動作。
+dispatchItem :: PaletteItem -> EventM Name St ()
+dispatchItem it = case piKind it of
+  PKView -> switchView (piId it)
+  PKQuery -> do
+    st <- get
+    case Map.lookup (piId it) (stQueries st) of
+      Just qv -> pushScreen (ScrQuery qv newQueryState)
+      Nothing -> setMsg True ("找不到查詢：" <> piId it)
+  PKCmd -> runPaletteCmd (piId it)
+  PKAction -> runPaletteAction (piId it)
+  PKProject -> switchProject (piId it)
+
+-- | 全域指令。
+runPaletteCmd :: Text -> EventM Name St ()
+runPaletteCmd = \case
+  "refresh" -> do
+    scr <- gets topScreen
+    maybe (pure ()) forceFetch (screenViewId scr)
+  "help" -> pushScreen ScrHelp
+  "quit" -> halt
+  _ -> pure ()
+
+-- | 在目前表格上對選取列執行 action（沿用 tryAction 的唯讀／確認流程）。
+runPaletteAction :: Text -> EventM Name St ()
+runPaletteAction key = do
+  scr <- gets topScreen
+  case (scr, T.uncons key) of
+    (ScrTable vid l _, Just (c, _)) -> tryAction vid l c
+    _ -> pure ()
 
 -- | 切換到某個 view：重設導航堆疊並刷新。
 switchView :: Text -> EventM Name St ()
@@ -678,31 +785,58 @@ switchProject p = do
 
 -- 過濾 -------------------------------------------------------------------------
 
+-- | 過濾編輯：即時「預覽」（不改動已提交的過濾），Enter 才提交、Esc 還原。
+-- 這讓疊加下一層關鍵字的過程可隨時取消回到上一個已提交狀態。
 handleFilter :: E.Editor Text Name -> Vty.Event -> EventM Name St ()
 handleFilter ed vev = case vev of
   Vty.EvKey Vty.KEsc [] -> do
     modify (\st -> st {stMode = MNormal})
-    setTableFilter "" -- Esc = 清除過濾
-  Vty.EvKey Vty.KEnter [] -> modify (\st -> st {stMode = MNormal})
-  Vty.EvKey (Vty.KChar 'u') [Vty.MCtrl] -> do -- 一鍵清空過濾
+    revertFilter -- 取消本次編輯，還原成開啟前已提交的過濾
+  Vty.EvKey Vty.KEnter [] -> do
+    modify (\st -> st {stMode = MNormal})
+    commitFilter (T.strip (T.concat (E.getEditContents ed)))
+  Vty.EvKey (Vty.KChar 'u') [Vty.MCtrl] -> do -- 一鍵清空輸入
     modify (\st -> st {stMode = MFilter (mkEditor FilterEd "")})
-    setTableFilter ""
+    previewFilter ""
   _ -> do
     (ed', _) <- nestEventM ed (E.handleEditorEvent (VtyEvent vev :: BrickEvent Name GcpEvent))
     modify (\st -> st {stMode = MFilter ed'})
-    setTableFilter (T.strip (T.concat (E.getEditContents ed'))) -- 即時過濾
+    previewFilter (T.strip (T.concat (E.getEditContents ed'))) -- 即時預覽
 
-setTableFilter :: Text -> EventM Name St ()
-setTableFilter flt = modify $ \st -> case topScreen st of
-  ScrTable vid l _ ->
-    let rows = maybe [] vdRows (Map.lookup vid (stData st))
-     in replaceTop (ScrTable vid (rebuildList flt rows l) flt) st
+-- | 預覽：用輸入字串重建列表，但不改動 ScrTable 已提交的過濾字串。
+previewFilter :: Text -> EventM Name St ()
+previewFilter typed = modify $ \st -> case topScreen st of
+  ScrTable vid l flt ->
+    replaceTop (ScrTable vid (rebuildList typed (rowsOf st vid) l) flt) st
   _ -> st
+
+-- | 提交：設定過濾字串並重建列表。
+commitFilter :: Text -> EventM Name St ()
+commitFilter flt = modify $ \st -> case topScreen st of
+  ScrTable vid l _ ->
+    replaceTop (ScrTable vid (rebuildList flt (rowsOf st vid) l) flt) st
+  _ -> st
+
+-- | 還原：用已提交的過濾字串重建列表（丟棄預覽）。
+revertFilter :: EventM Name St ()
+revertFilter = modify $ \st -> case topScreen st of
+  ScrTable vid l flt ->
+    replaceTop (ScrTable vid (rebuildList flt (rowsOf st vid) l) flt) st
+  _ -> st
+
+rowsOf :: St -> Text -> [Row]
+rowsOf st vid = maybe [] vdRows (Map.lookup vid (stData st))
 
 -- 小工具 ------------------------------------------------------------------------
 
 pushScreen :: Screen -> EventM Name St ()
 pushScreen s = modify (\st -> st {stScreens = s : stScreens st})
+
+-- | 顯示離開確認對話框（避免誤按 q 直接退出）；已顯示則不重複疊加。
+askQuit :: EventM Name St ()
+askQuit = modify $ \st -> case topScreen st of
+  ScrQuitConfirm -> st
+  _ -> st {stScreens = ScrQuitConfirm : stScreens st}
 
 popScreen :: EventM Name St ()
 popScreen = modify $ \st -> case stScreens st of

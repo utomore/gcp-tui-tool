@@ -1,0 +1,97 @@
+{
+  "functions": [
+    {
+      "name": "projects/cacafly-poc/locations/asia-east1/functions/vertexai-llm-tw-public",
+      "buildConfig": {
+        "build": "projects/1081076026522/locations/asia-east1/builds/fc85e3a8-0e26-4ba4-a4c4-b22dd2a97dd9",
+        "runtime": "python310",
+        "entryPoint": "hello_http",
+        "source": {
+          "storageSource": {
+            "bucket": "gcf-v2-sources-1081076026522-asia-east1",
+            "object": "vertexai-llm-tw-public/function-source.zip",
+            "generation": "1705574762136261"
+          }
+        },
+        "dockerRepository": "projects/cacafly-poc/locations/asia-east1/repositories/gcf-artifacts",
+        "sourceProvenance": {
+          "resolvedStorageSource": {
+            "bucket": "gcf-v2-sources-1081076026522-asia-east1",
+            "object": "vertexai-llm-tw-public/function-source.zip",
+            "generation": "1705574762136261"
+          }
+        },
+        "dockerRegistry": "ARTIFACT_REGISTRY"
+      },
+      "serviceConfig": {
+        "service": "projects/cacafly-poc/locations/asia-east1/services/vertexai-llm-tw-public",
+        "timeoutSeconds": 300,
+        "maxInstanceCount": 100,
+        "ingressSettings": "ALLOW_ALL",
+        "uri": "https://vertexai-llm-tw-public-g5fa7bhrjq-de.a.run.app",
+        "serviceAccountEmail": "1081076026522-compute@developer.gserviceaccount.com",
+        "availableMemory": "1Gi",
+        "allTrafficOnLatestRevision": true,
+        "revision": "vertexai-llm-tw-public-00001-kix",
+        "maxInstanceRequestConcurrency": 1,
+        "availableCpu": "583m"
+      },
+      "state": "ACTIVE",
+      "updateTime": "2024-01-18T10:47:14.548330199Z",
+      "labels": {
+        "deployment-tool": "console-cloud"
+      },
+      "environment": "GEN_2",
+      "url": "https://asia-east1-cacafly-poc.cloudfunctions.net/vertexai-llm-tw-public",
+      "createTime": "2024-01-18T10:46:02.499000693Z",
+      "satisfiesPzi": true
+    },
+    {
+      "name": "projects/cacafly-poc/locations/asia-east1/functions/hoya-apriori",
+      "buildConfig": {
+        "build": "projects/1081076026522/locations/asia-east1/builds/7f051182-ce00-46ea-afa1-41be01b0ec69",
+        "runtime": "python310",
+        "entryPoint": "apriori_calculate",
+        "source": {
+          "storageSource": {
+            "bucket": "gcf-v2-sources-1081076026522-asia-east1",
+            "object": "hoya-apriori/function-source.zip",
+            "generation": "1699258385224416"
+          }
+        },
+        "dockerRepository": "projects/cacafly-poc/locations/asia-east1/repositories/gcf-artifacts",
+        "sourceProvenance": {
+          "resolvedStorageSource": {
+            "bucket": "gcf-v2-sources-1081076026522-asia-east1",
+            "object": "hoya-apriori/function-source.zip",
+            "generation": "1699258385224416"
+          }
+        },
+        "dockerRegistry": "ARTIFACT_REGISTRY"
+      },
+      "serviceConfig": {
+        "service": "projects/cacafly-poc/locations/asia-east1/services/hoya-apriori",
+        "timeoutSeconds": 60,
+        "maxInstanceCount": 100,
+        "ingressSettings": "ALLOW_ALL",
+        "uri": "https://hoya-apriori-g5fa7bhrjq-de.a.run.app",
+        "serviceAccountEmail": "1081076026522-compute@developer.gserviceaccount.com",
+        "availableMemory": "512Mi",
+        "allTrafficOnLatestRevision": true,
+        "revision": "hoya-apriori-00017-tak",
+        "maxInstanceRequestConcurrency": 1,
+        "availableCpu": "1000m"
+      },
+      "state": "ACTIVE",
+      "updateTime": "2023-11-06T08:13:51.712882100Z",
+      "labels": {
+        "deployment-tool": "console-cloud"
+      },
+      "environment": "GEN_2",
+      "url": "https://asia-east1-cacafly-poc.cloudfunctions.net/hoya-apriori",
+      "createTime": "2023-11-02T10:52:59.461560004Z",
+      "satisfiesPzi": true
+    }
+  ],
+  "nextPageToken": "Cgphc2lhLWVhc3QxEqsBQ240S1B3b0tZWE5wWVMxbFlYTjBNUklkWTJ4dmRXUm1kVzVqZEdsdmJuTXVaMjl2WjJ4bFlYQnBjeTVqYjIwWUFTQ2FtWnlwdXg4cUNXWjFibU4wYVc5dWN4SU1hRzk1WVMxaGNISnBiM0pwR2lSbFpUZ3dORGMzTkMwME1qYzBMVFE1T1RjdFlUZzFNeTFpWWpWbFpUVXlNVEJtT1RraHcxLVlGQktFZnlB"
+}

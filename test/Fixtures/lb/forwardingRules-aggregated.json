@@ -1,0 +1,50 @@
+{
+  "items": {
+    "global": {
+      "forwardingRules": [
+        {
+          "kind": "compute#forwardingRule",
+          "id": "8181212587959397636",
+          "creationTimestamp": "2025-04-01T00:21:15.037-07:00",
+          "name": "ftcpsc",
+          "IPAddress": "10.0.1.124",
+          "IPProtocol": "TCP",
+          "target": "all-apis",
+          "selfLink": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/forwardingRules/ftcpsc",
+          "selfLinkWithId": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/forwardingRules/8181212587959397636",
+          "network": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/networks/ftc-nopublic",
+          "serviceDirectoryRegistrations": [
+            {
+              "namespace": "goog-psc-ftc-nopublic-6984729089790109667",
+              "serviceDirectoryRegion": "asia-east1"
+            }
+          ],
+          "labelFingerprint": "42WmSpB8rSM=",
+          "attachedExtensions": [],
+          "pscConnectionId": "25546882256208252"
+        },
+        {
+          "kind": "compute#forwardingRule",
+          "id": "62763876328288880",
+          "creationTimestamp": "2025-03-31T23:50:07.692-07:00",
+          "name": "pscgoogleapis",
+          "IPAddress": "10.0.1.123",
+          "IPProtocol": "TCP",
+          "target": "all-apis",
+          "selfLink": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/forwardingRules/pscgoogleapis",
+          "selfLinkWithId": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/forwardingRules/62763876328288880",
+          "network": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/networks/ftc-nopublic",
+          "serviceDirectoryRegistrations": [
+            {
+              "namespace": "goog-psc-ftc-nopublic-6984729089790109667",
+              "serviceDirectoryRegion": "asia-east1"
+            }
+          ],
+          "labelFingerprint": "42WmSpB8rSM=",
+          "attachedExtensions": [],
+          "pscConnectionId": "25546882256208251"
+        }
+      ]
+    }
+  }
+}

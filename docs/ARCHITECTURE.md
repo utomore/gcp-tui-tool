@@ -531,7 +531,98 @@ GHC 更新版釋出後重測。
   切換後 fetch 全 0；`--probe` 無 vty 則全部正常）。試過 `-V0`、`-N1` 皆無效，
   確認為上游 GHC 9.14.1 問題，非本功能迴歸（切換前的快取渲染與鑽入 hint 皆正常）。
 
-### 12.5 未來 TODO
+### 12.5 命令選單（VSCode Ctrl-P 風格，2026-07-07）
+
+- ✅ **浮動選單覆蓋層**：palette 從底部 prompt 改為置中浮動視窗（`UI.Views.paletteLayer`，
+  於 `drawUI` 以最上層 overlay 疊出，含輸入列 + 即時過濾候選清單 + footer 提示）。
+  `Mode.MPalette` 由 `E.Editor` 換成 `PaletteState { plEditor, plSel }`（保存反白索引）。
+- ✅ **引導符號（sigil）模式**：`:` 模組（所有 ResourceView + QueryView）、`>` 指令
+  （refresh / help / quit）、`@` 動作（目前表格 view 的 `rvActions`，唯讀模式為空）、
+  `%` 專案（切換 GCP 專案，見下）。符號存於 `PaletteState.plSigil`（**不進輸入框**，只顯示於
+  輸入列左側提示，避免符號重複顯示）；`plEditor` 只存過濾字串。空過濾時輸入符號即切換模式
+  （`isPaletteSigil`），空過濾時 Backspace 退回 `:` 模組模式。各類別命名空間互不混用。
+  `paletteItems :: St -> Char -> Text -> [PaletteItem]` 以 (符號, 過濾字串) 產生候選。
+- ✅ **開啟鍵全域化**：`:`（模組）、`%`（專案）、`Ctrl-P`（VSCode）從 Table / Detail（非搜尋中）/
+  Query（非輸入中）皆可叫出（`canOpenPalette` + `paletteOpenKey` + `openSigil`）；開啟時
+  `plSigil` 設為對應模式、輸入框留空並列出該類別全部。`%` 已加入 `Core.Registry.globalKeys`
+  防模組 Action 佔用。
+- ✅ **模糊過濾與排序**（`fuzzyScore` + `rankItems`，純函式、有測試）：不分大小寫子序列
+  比對，分數為略過字元數（前綴命中 = 0），依 (分數, 標籤長度) 排序。比對目標為
+  `piLabel <> " " <> piHint`（含別名），故 `vm`→compute、`logs`→logging 皆命中。
+- ✅ **操作**：↑↓ / Ctrl-N,P 移動（循環）、Enter 執行反白項、Tab 補全到反白項（保留 sigil）、
+  Ctrl-U 清空、Esc 取消。輸入改變時反白回到第一項。
+- ✅ **`%` 專案切換器（取代舊 `:project <id>` 混用設計）**：舊版把 `project <id>` 以自由文字
+  特例混進 `:` 模組選單，指令與模組導覽混用；現拆為獨立 `%` 模式。`%` 進入時懶載入專案
+  清單（`Core.Auth.listProjects` = `gcloud projects list --format=value(projectId)`，經
+  `forkWorker` 背景抓取，`ProjectsDone` 事件回填 `St.stProjects :: ProjectList`
+  ＝`PLUnloaded/PLLoading/PLReady/PLFailed`，只抓一次、跨切換保留快取）。清單以模糊過濾挑選、
+  Enter 即切換；載入前/失敗時 UI 顯示狀態，且可直接輸入清單外的 ID 後 Enter 切換。目前專案
+  標「← 目前」。`execPalette` 已移除 `project ` 前綴特例。
+- ✅ 純邏輯（`paletteSigil` / `fuzzyScore` / `rankItems`）以 `testPalette` 覆蓋（含 `%` sigil）；
+  `listProjects` 的 gcloud 格式已對真實帳號驗證；TUI 視覺驗證同受 §12.2 RTS 凍結限制。
+
+### 12.6 新增服務模組（2026-07-07）
+
+一次新增六個模組（共 ~13 個 view），全部以 `gcp-tool --probe` 對 `cacafly-poc` 真實 API 驗證。
+
+**模組清單**（`Core.Registry.allModules` 排序）：
+- `Services.Network`（VPC 家族，見下設計決策）：`network.networks` / `network.subnets` /
+  `network.firewalls` / `network.routers` / `network.nat`。
+- `Services.LoadBalancing`：`lb.forwardingRules`（前端，別名 `lb`）、`lb.targetProxies`
+  （HTTPS/HTTP target proxies，別名 `tp`/`proxies`；HTTPS 標綠、HTTP 標黃）、`lb.backendServices`。
+- `Services.CloudSQL`：`cloudsql.instances`（Enter 鑽入 `cloudsql.databases@<inst>`）。
+- `Services.CloudFunctions`：`cloudfunctions.functions`（Cloud Run functions；與 `run.services`
+  不同，前者 Cloud Functions API v2、後者 Cloud Run Admin v2）。
+- `Services.ArtifactRegistry`：`artifactregistry.repositories`（Enter 鑽入
+  `artifactregistry.packages@<repo>`＝該 repo 內的套件/映像檔名稱，Docker 路徑 `%2F` 還原為 `/`）。
+- `Services.CloudBuild`：`cloudbuild.builds`（近 100 筆，不追分頁）、`cloudbuild.triggers`。
+
+**決策一：網路家族「單一模組、多個平行 view + 選擇性巢狀」（非全部塞進一個 network view）。**
+理由：networks/subnets/firewalls/routers/nat 都屬 compute API，維運上多以「跨全網瀏覽」為主
+（k9s 心智：`:subnets` 直接看全部），故各為獨立頂層 view（各有別名），程式碼則同置一個
+`Network.hs` 以共用 compute base URL 與解析 helper。巢狀（`rvDrill`）只加在親子關係強、
+子資源脫離親資源即失去意義處：`networks → 該網路 subnets`（server-side `filter=network=...`）、
+`routers → 該 router 的 nats`。Cloud NAT 無獨立 list API，於 `routers[].nats[]` 攤平成獨立列
+（`network.nat`），rowKey = `router/nat` 保唯一。→ 兼顧「平面快速存取」與「情境式下鑽」。
+
+**決策二：以「衍生欄位 + 狀態著色 + Detail 置頂」把巢狀 JSON 濃縮成直觀列表（無需改核心）。**
+- **狀態著色**（`CellStatus` + `StatusKind`）：每個資源的健康/狀態對映顏色，列表一眼可掃──
+  SQL `RUNNABLE`、function `ACTIVE`、build `SUCCESS/FAILURE/WORKING`、firewall `ALLOW/DENY/DISABLED`。
+- **衍生摘要欄位**：把深層 JSON 濃縮成一格──firewall 的 `allowed[]` → `fmtRules` = `tcp:22,80`；
+  Artifact Registry `sizeBytes` → `fmtBytes` = `173.3 MB`；build 時長 → `fmtDuration` = `1m53s`；
+  router 的 `nats`/`interfaces` 數量；LB forwarding rule 的 IP+PORTS+TARGET。
+- **`rvDetailSchema` 置頂**：Detail 頁把每個資源最關鍵欄位排到最前（如 build 的
+  status/source/steps/images/timing）。
+- 共用純函式 `Core.Fmt.fmtBytes`、`Core.Json.aggregated`（compute aggregatedList 展平成
+  (scope, item)，供 global 資源從 scope 鍵推導範圍）、`Core.Json.jBool`。
+- 尚未做（未來介面強化）：Detail 頂端「摘要卡片」、資源關聯圖、跨資源反查（如某 subnet 的 VM）。
+
+**驗證**：`--probe` 全綠（AR 19、subnets 156、firewalls 71、builds 100、functions 8…）；
+各 parser + `fmtBytes`/`fmtRules`/`fmtDuration` 以真實擷取的 fixture 加 golden test
+（`testNewModules` / `testFmtBytesDuration`）。註：Artifact Registry v1 `repositories.list`
+不支援 `locations/-`，需先列 locations 再並行 fan-out（`mapConcurrently`，forkIO+MVar）。
+
+### 12.7 離開確認（2026-07-07）
+
+- ✅ 按 `q` 不再直接退出，改推入 `ScrQuitConfirm` 確認對話框（`askQuit`，已顯示則不重複疊加）；
+  `y`/`Enter`/`q` 確認離開，`n`/`Esc` 取消。Table / Detail / Query 三處 `q` 皆走此流程。
+  沿用 `ScrConfirm` 的 overlay 模式（`baseScreen` 剝離、`drawUI` 疊 `quitLayer`）。
+  註：palette `>quit` 指令仍為直接 `halt`（屬明確意圖）；Help 內的 `q` 仍是關閉 Help。
+
+### 12.8 疊加式（nested）表格過濾（2026-07-07）
+
+- ✅ `/` 過濾改為**空白分隔的多關鍵字 AND**（`UI.State.filterRows`）：每個關鍵字都要命中
+  某欄位才保留該列，各關鍵字可命中不同欄位（整列合併成一個 haystack 比對）。
+  這即是「先搜一次、再對結果疊加下一個關鍵字」的 nested 過濾。
+- ✅ `/` 開啟時**帶入目前過濾字串加一個空白**，游標置尾，直接接續輸入下一層關鍵字。
+- ✅ 編輯語意改為「預覽 / 提交 / 還原」（`previewFilter` / `commitFilter` / `revertFilter`）：
+  輸入時只即時預覽（不動已提交的過濾字串），**Enter 才提交**、**Esc 還原**成開啟前狀態，
+  讓疊加中的關鍵字可隨時取消。正常模式下 `Esc`（過濾非空）＝一次清掉整串。
+- ✅ 目前套用的過濾以**麵包屑**顯示於頂列（`⧉ a › b`，多層以 › 分隔），nested 狀態一目了然。
+- ✅ `filterRows` 為純函式，以 `testNestedFilter` 覆蓋（單 token、多 token AND、跨欄位、
+  大小寫、多餘空白）。
+
+### 12.9 未來 TODO
 
 - Detail 樹狀節點折疊/展開（目前全展開）。
 - Monitoring 分頁與 PromQL（`timeSeries:query`）。

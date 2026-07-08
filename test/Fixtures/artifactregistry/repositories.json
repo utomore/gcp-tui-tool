@@ -1,0 +1,33 @@
+{
+  "repositories": [
+    {
+      "name": "projects/cacafly-poc/locations/asia-east1/repositories/billing",
+      "format": "DOCKER",
+      "createTime": "2023-04-27T08:31:52.544140Z",
+      "updateTime": "2023-07-17T10:03:55.568595Z",
+      "mode": "STANDARD_REPOSITORY",
+      "sizeBytes": "181709061",
+      "cleanupPolicyDryRun": true,
+      "vulnerabilityScanningConfig": {
+        "enablementState": "SCANNING_ACTIVE"
+      },
+      "satisfiesPzi": true,
+      "dockerConfig": {}
+    },
+    {
+      "name": "projects/cacafly-poc/locations/asia-east1/repositories/cloud-run-source-deploy",
+      "format": "DOCKER",
+      "description": "Cloud Run Source Deployments",
+      "createTime": "2023-05-18T10:40:55.607573Z",
+      "updateTime": "2026-04-23T03:22:32.524717Z",
+      "mode": "STANDARD_REPOSITORY",
+      "sizeBytes": "14839126119",
+      "cleanupPolicyDryRun": true,
+      "vulnerabilityScanningConfig": {
+        "enablementState": "SCANNING_ACTIVE"
+      },
+      "satisfiesPzi": true
+    }
+  ],
+  "nextPageToken": "ABmYrfAXWLh2IJbCD3KFeMplfsj4LrVxdn9eP1JtGqTvNi71uD4xxC7SJdu3g5NKL-NmrUo6Pq-lYCiIKOb74sXEvJsln_j1rvX3tuaApeGHbetvcXNwd6ag024RQlzkEkNCWmj6ouVY9Gn7Qr4GB_1enHxAgC_t-Ww6PKl4q22G03kL0EloUE7ZojpgcgdO"
+}

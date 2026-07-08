@@ -1,0 +1,95 @@
+{
+  "items": {
+    "regions/us-central1": {
+      "subnetworks": [
+        {
+          "kind": "compute#subnetwork",
+          "id": "7795260302762636971",
+          "creationTimestamp": "2022-11-15T00:05:24.600-08:00",
+          "name": "all",
+          "description": "",
+          "network": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/networks/private-test",
+          "ipCidrRange": "10.0.0.0/24",
+          "gatewayAddress": "10.0.0.1",
+          "region": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/us-central1",
+          "selfLink": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/us-central1/subnetworks/all",
+          "privateIpGoogleAccess": false,
+          "fingerprint": "BVA6PiCVsAc=",
+          "allowSubnetCidrRoutesOverlap": false,
+          "enableFlowLogs": false,
+          "privateIpv6GoogleAccess": "DISABLE_GOOGLE_ACCESS",
+          "purpose": "PRIVATE",
+          "logConfig": {
+            "enable": false,
+            "aggregationInterval": "INTERVAL_5_SEC",
+            "flowSampling": 0.5,
+            "metadata": "INCLUDE_ALL_METADATA"
+          },
+          "stackType": "IPV4_ONLY"
+        },
+        {
+          "kind": "compute#subnetwork",
+          "id": "1272689526928731268",
+          "creationTimestamp": "2024-12-15T23:10:35.661-08:00",
+          "name": "colab-enterprise-subnet",
+          "network": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/networks/vpc-main",
+          "ipCidrRange": "10.1.0.0/16",
+          "gatewayAddress": "10.1.0.1",
+          "region": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/us-central1",
+          "selfLink": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/us-central1/subnetworks/colab-enterprise-subnet",
+          "privateIpGoogleAccess": true,
+          "fingerprint": "JKlNULqOshU=",
+          "allowSubnetCidrRoutesOverlap": false,
+          "enableFlowLogs": false,
+          "privateIpv6GoogleAccess": "DISABLE_GOOGLE_ACCESS",
+          "purpose": "PRIVATE",
+          "logConfig": {
+            "enable": false,
+            "aggregationInterval": "INTERVAL_5_SEC",
+            "flowSampling": 0.5,
+            "metadata": "INCLUDE_ALL_METADATA"
+          },
+          "stackType": "IPV4_ONLY"
+        }
+      ]
+    },
+    "regions/europe-west1": {
+      "subnetworks": [
+        {
+          "kind": "compute#subnetwork",
+          "id": "8509030768674275528",
+          "creationTimestamp": "2022-09-11T22:05:43.770-07:00",
+          "name": "default",
+          "network": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/networks/default",
+          "ipCidrRange": "10.132.0.0/20",
+          "gatewayAddress": "10.132.0.1",
+          "region": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/europe-west1",
+          "selfLink": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/europe-west1/subnetworks/default",
+          "privateIpGoogleAccess": false,
+          "fingerprint": "ppKscQ5WYHM=",
+          "allowSubnetCidrRoutesOverlap": false,
+          "privateIpv6GoogleAccess": "DISABLE_GOOGLE_ACCESS",
+          "purpose": "PRIVATE",
+          "stackType": "IPV4_ONLY"
+        },
+        {
+          "kind": "compute#subnetwork",
+          "id": "169850270110955776",
+          "creationTimestamp": "2025-06-23T19:05:35.663-07:00",
+          "name": "test-vpc-network",
+          "network": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/networks/test-vpc-network",
+          "ipCidrRange": "10.132.0.0/20",
+          "gatewayAddress": "10.132.0.1",
+          "region": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/europe-west1",
+          "selfLink": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/europe-west1/subnetworks/test-vpc-network",
+          "privateIpGoogleAccess": false,
+          "fingerprint": "4rF7KIIMsHU=",
+          "allowSubnetCidrRoutesOverlap": false,
+          "privateIpv6GoogleAccess": "DISABLE_GOOGLE_ACCESS",
+          "purpose": "PRIVATE",
+          "stackType": "IPV4_ONLY"
+        }
+      ]
+    }
+  }
+}

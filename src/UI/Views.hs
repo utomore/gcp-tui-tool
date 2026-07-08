@@ -4,7 +4,7 @@ module UI.Views
   ) where
 
 import Brick hiding (Fixed)
-import Brick.Widgets.Border (borderWithLabel)
+import Brick.Widgets.Border (borderWithLabel, hBorder)
 import Brick.Widgets.Center (centerLayer)
 import Brick.Widgets.Edit qualified as E
 import Brick.Widgets.List qualified as L
@@ -25,11 +25,15 @@ import UI.State
 import UI.Theme
 
 drawUI :: St -> [Widget Name]
-drawUI st = overlays <> [mainLayer st]
+drawUI st = paletteOverlay <> overlays <> [mainLayer st]
   where
+    paletteOverlay = case stMode st of
+      MPalette ps -> [paletteLayer st ps]
+      _ -> []
     overlays = case topScreen st of
       ScrConfirm _ act row -> [confirmLayer act row]
       ScrHelp -> [helpLayer st]
+      ScrQuitConfirm -> [quitLayer]
       _ -> []
 
 mainLayer :: St -> Widget Name
@@ -47,6 +51,7 @@ baseScreen st = go (stScreens st)
   where
     go (ScrConfirm {} : rest) = go rest
     go (ScrHelp : rest) = go rest
+    go (ScrQuitConfirm : rest) = go rest
     go (s : _) = s
     go [] = ScrHelp
 
@@ -57,6 +62,7 @@ bodyFor st = \case
   ScrQuery qv qs -> queryBody st qv qs
   s@(ScrConfirm {}) -> bodyFor st s -- 不會發生（baseScreen 已剝離）
   ScrHelp -> emptyWidget
+  ScrQuitConfirm -> emptyWidget -- 不會發生（baseScreen 已剝離）
 
 -- 表格 ---------------------------------------------------------------------
 
@@ -188,6 +194,15 @@ dlineWidget (DLine ind mkey val) =
 
 -- Overlay ------------------------------------------------------------------
 
+quitLayer :: Widget Name
+quitLayer =
+  centerLayer . borderWithLabel (withAttr attrTitle (txt " 離開 gcp-tool ")) . padAll 1 $
+    vBox
+      [ txt "確定要離開嗎？"
+      , txt " "
+      , txt "[y / Enter] 離開    [n / Esc] 取消"
+      ]
+
 confirmLayer :: Action -> Row -> Widget Name
 confirmLayer act row =
   centerLayer . borderWithLabel (withAttr attrTitle (txt " 確認操作 ")) . padAll 1 $
@@ -204,7 +219,8 @@ helpLayer st =
     vBox $
       map
         keyLine
-        [ (":", "command palette（Tab 自動補全 / project <id>）")
+        [ (": / Ctrl-P", "命令選單：: 模組 · > 指令 · @ 動作 · % 專案（即時模糊過濾）")
+        , ("%", "直接開啟專案切換器（清單挑選或輸入 ID）")
         , ("/", "過濾表格 / 或在 Detail 內搜尋 JSON")
         , ("Enter", "進入巢狀子資源（如 datasets → tables），否則開 JSON")
         , ("i", "顯示選取資源的 JSON（info）")
@@ -241,11 +257,17 @@ topBar st =
     , withAttr attrDim (txt " │ ")
     , txt title
     , withAttr attrDim (txt age)
+    , filterChip
     , if gcReadOnly (stCtx st) then withAttr attrErr (txt "  [唯讀]") else emptyWidget
     , withAttr attrDim (txt ("  ⏱" <> clock))
     ]
   where
     clock = T.pack (formatTime defaultTimeLocale "%H:%M:%S" (stNow st))
+    -- 目前套用的過濾以麵包屑顯示（多層 AND 以 › 分隔），nested 過濾一目了然
+    filterChip = case baseScreen st of
+      ScrTable _ _ flt
+        | not (T.null flt) -> withAttr attrInfo (txt ("  ⧉ " <> T.intercalate " › " (T.words flt)))
+      _ -> emptyWidget
     (title, age) = case baseScreen st of
       ScrTable vid l _ ->
         ( maybe vid rvTitle (findView st vid)
@@ -273,23 +295,61 @@ topBar st =
 
 promptLine :: St -> Widget Name
 promptLine st = case stMode st of
-  MNormal -> emptyWidget
-  MPalette ed ->
+  MFilter ed ->
     vBox
-      [ hBox [withAttr attrInfo (txt " : "), E.renderEditor (txt . T.concat) True ed]
-      , paletteSuggest st (T.concat (E.getEditContents ed))
+      [ hBox [withAttr attrInfo (txt " / "), E.renderEditor (txt . T.concat) True ed]
+      , withAttr attrDim (txt "   空白分隔 = 逐層縮小結果（AND）· Enter 套用 · Esc 取消")
       ]
-  MFilter ed -> hBox [withAttr attrInfo (txt " / "), E.renderEditor (txt . T.concat) True ed]
+  _ -> emptyWidget
 
--- | palette 補全候選提示（Tab 補全）。
-paletteSuggest :: St -> Text -> Widget Name
-paletteSuggest st inp = case paletteCandidates st inp of
-  [] -> emptyWidget
-  cands ->
-    withAttr attrDim . txt $
-      "   " <> T.intercalate "  " (take 8 cands) <> more cands
+-- | 命令選單（VSCode Ctrl-P 風格）：置中浮動視窗，含輸入列與即時過濾的候選清單。
+paletteLayer :: St -> PaletteState -> Widget Name
+paletteLayer st ps =
+  centerLayer . hLimit 78 $
+    borderWithLabel (withAttr attrTitle (txt (" 命令選單 · " <> modeLabel sig <> " "))) $
+      vBox [inputRow, hBorder, itemsBox, hBorder, footer]
   where
-    more cs = if length cs > 8 then "  … (Tab 補全)" else "   (Tab 補全)"
+    sig = plSigil ps
+    items = paletteItems st sig (T.concat (E.getEditContents (plEditor ps)))
+    inputRow =
+      hBox
+        [ withAttr attrInfo (txt (" " <> T.singleton sig <> " "))
+        , E.renderEditor (txt . T.concat) True (plEditor ps)
+        ]
+    maxRows = 12
+    total = length items
+    start
+      | total <= maxRows = 0
+      | otherwise = max 0 (min (plSel ps - maxRows `div` 2) (total - maxRows))
+    itemsBox
+      | null items = withAttr attrDim (txt ("  " <> emptyNote))
+      | otherwise = vBox (zipWith drawItem [start ..] (take maxRows (drop start items)))
+    emptyNote = case (sig, stProjects st) of
+      ('%', PLLoading) -> "載入專案清單中…"
+      ('%', PLUnloaded) -> "載入專案清單中…"
+      ('%', PLFailed e) -> "無法載入專案（可直接輸入 ID 後 Enter）：" <> e
+      ('%', PLReady _) -> "（無符合的專案）"
+      _ -> "（無符合項目）"
+    drawItem gi it =
+      let selected = gi == plSel ps
+          marker = if selected then withAttr attrInfo (txt "▸ ") else txt "  "
+          body =
+            hBox
+              [ marker
+              , hLimit 30 (padRight Max (txt (piLabel it)))
+              , withAttr attrDim (txt (piHint it))
+              ]
+       in if selected then withAttr L.listSelectedAttr (padRight Max body) else body
+    footer =
+      withAttr attrDim . txt $
+        "  ↑↓ / Ctrl-N,P 選擇 · Enter 確認 · Tab 補全 · Esc 取消    ｜    : 模組   > 指令   @ 動作   % 專案"
+
+modeLabel :: Char -> Text
+modeLabel = \case
+  '>' -> "指令"
+  '@' -> "動作"
+  '%' -> "專案"
+  _ -> "模組"
 
 statusBar :: St -> Widget Name
 statusBar st = padRight Max (hBox [msgW, spinner])
@@ -311,12 +371,13 @@ statusBar st = padRight Max (hBox [msgW, spinner])
             nav = case findView st vid >>= rvDrill of
               Just d -> "  Enter:進入" <> drillLabel d <> "  i:JSON"
               Nothing -> "  i/Enter:JSON"
-         in " ?:說明  ::切換  /:過濾  r:刷新" <> nav <> acts <> "  q:離開"
+         in " ?:說明  ::選單  %:專案  /:過濾(可疊加)  r:刷新" <> nav <> acts <> "  q:離開"
       ScrDetail dt
         | isJust (dtSearchEd dt) -> " 輸入搜尋字串  Enter:執行  Ctrl-U:清空  Esc:取消"
         | otherwise ->
             " Esc:返回  /:搜尋  n/N:命中  j/k:捲動  PgUp/PgDn  g/G:頂/底  x:樹狀/原始"
       ScrConfirm {} -> " y:確認  n/Esc:取消"
+      ScrQuitConfirm -> " y:確認離開  n/Esc:取消"
       ScrQuery qv qs
         | qsFocusInput qs ->
             " Enter:執行"
