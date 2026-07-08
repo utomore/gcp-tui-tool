@@ -1,0 +1,72 @@
+{
+  "items": {
+    "global": {
+      "backendServices": [
+        {
+          "kind": "compute#backendService",
+          "id": "583273307980193165",
+          "creationTimestamp": "2025-01-19T21:47:14.562-08:00",
+          "name": "luka-bk-gtm-cluster",
+          "description": "",
+          "selfLink": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/backendServices/luka-bk-gtm-cluster",
+          "healthChecks": [
+            "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/healthChecks/luka-bk-gtm-cluster-hc"
+          ],
+          "timeoutSec": 30,
+          "port": 80,
+          "protocol": "HTTP",
+          "fingerprint": "6cuLDxPUzwg=",
+          "portName": "http",
+          "enableCDN": false,
+          "sessionAffinity": "NONE",
+          "affinityCookieTtlSec": 0,
+          "loadBalancingScheme": "EXTERNAL_MANAGED",
+          "connectionDraining": {
+            "drainingTimeoutSec": 300
+          },
+          "logConfig": {
+            "enable": false
+          },
+          "localityLbPolicy": "ROUND_ROBIN",
+          "ipAddressSelectionPolicy": "IPV4_ONLY"
+        },
+        {
+          "kind": "compute#backendService",
+          "id": "1268580359904189875",
+          "creationTimestamp": "2025-01-19T21:47:08.329-08:00",
+          "name": "luka-bk-gtm-preview",
+          "description": "",
+          "selfLink": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/backendServices/luka-bk-gtm-preview",
+          "backends": [
+            {
+              "group": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/zones/asia-east1-b/networkEndpointGroups/luka-sgtm-ep-preview",
+              "balancingMode": "RATE",
+              "maxRatePerEndpoint": 60,
+              "capacityScaler": 1
+            }
+          ],
+          "healthChecks": [
+            "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/healthChecks/luka-gtm-preview-hc"
+          ],
+          "timeoutSec": 30,
+          "port": 80,
+          "protocol": "HTTP",
+          "fingerprint": "SBokX1SEP2M=",
+          "portName": "http",
+          "enableCDN": false,
+          "sessionAffinity": "NONE",
+          "affinityCookieTtlSec": 0,
+          "loadBalancingScheme": "EXTERNAL_MANAGED",
+          "connectionDraining": {
+            "drainingTimeoutSec": 300
+          },
+          "logConfig": {
+            "enable": false
+          },
+          "localityLbPolicy": "ROUND_ROBIN",
+          "ipAddressSelectionPolicy": "IPV4_ONLY"
+        }
+      ]
+    }
+  }
+}

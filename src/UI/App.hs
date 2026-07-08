@@ -78,6 +78,7 @@ runApp ctx = case buildIndex of
             , stGen = Map.empty
             , stMode = MNormal
             , stMsg = Nothing
+            , stProjects = PLUnloaded
             , stNow = now
             }
     -- 秒級心跳：驅動輪詢、相對時間與 watchdog。

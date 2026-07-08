@@ -1,0 +1,17 @@
+{
+  "items": {
+    "global": {
+      "targetHttpProxies": [
+        {
+          "kind": "compute#targetHttpProxy",
+          "id": "8811851573819341831",
+          "creationTimestamp": "2025-06-23T23:17:12.232-07:00",
+          "name": "wowprime-demo-lb-target-proxy",
+          "selfLink": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/targetHttpProxies/wowprime-demo-lb-target-proxy",
+          "urlMap": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/urlMaps/wowprime-demo-lb",
+          "fingerprint": "XLfcjnirlDg="
+        }
+      ]
+    }
+  }
+}

@@ -2,9 +2,11 @@
 module Core.Fmt
   ( sparkline
   , fmtNum
+  , fmtBytes
   , downsample
   ) where
 
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Text.Printf (printf)
@@ -43,6 +45,22 @@ fmtNum x
             | T.isInfixOf "." mant = T.dropWhileEnd (== '.') (T.dropWhileEnd (== '0') mant)
             | otherwise = mant
        in mant' <> expo
+
+-- | 位元組數轉人類可讀（1536 → "1.5 KB"、1073741824 → "1 GB"）。
+-- 供 Artifact Registry 大小、BigQuery numBytes 等欄位直觀顯示。
+fmtBytes :: Double -> Text
+fmtBytes b
+  | isNaN b || b < 0 = "-"
+  | b < k = T.pack (show (round b :: Integer)) <> " B"
+  | b < k * k = unit (b / k) "KB"
+  | b < k * k * k = unit (b / (k * k)) "MB"
+  | b < k * k * k * k = unit (b / (k * k * k)) "GB"
+  | otherwise = unit (b / (k * k * k * k)) "TB"
+  where
+    k = 1024
+    -- 一位小數、去除多餘的 ".0"（1.0 → "1"、173.29 → "173.3"）
+    unit x u = trim (T.pack (printf "%.1f" (x :: Double))) <> " " <> u
+    trim t = fromMaybe t (T.stripSuffix ".0" t)
 
 -- | 等距下採樣到至多 n 個元素，保留原順序（sparkline 太寬時用）。
 downsample :: Int -> [a] -> [a]

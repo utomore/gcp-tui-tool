@@ -12,15 +12,22 @@ import System.IO (hPutStrLn, stderr)
 import Data.Aeson qualified as A
 
 import Core.Detail (DLine (..), DVal (..), buildLines, displayLines, dlineText, matchLines)
-import Core.Fmt (downsample, fmtNum, sparkline)
+import Core.Fmt (downsample, fmtBytes, fmtNum, sparkline)
 import Core.Json (commonPrefix)
 import Core.Registry (buildIndex)
 import Core.Types (Cell (..), Row (..), StatusKind (..))
+import UI.State (PaletteItem (..), PaletteKind (..), filterRows, fuzzyScore, paletteSigil, rankItems)
+import Services.ArtifactRegistry (parsePackages, parseRepositories)
 import Services.BigQuery (parseDatasetPages, parseJobs, parseTablePages)
+import Services.CloudBuild (fmtDuration, parseBuilds, parseTriggers)
+import Services.CloudFunctions (parseFunctions)
 import Services.CloudRun (parseServicePages)
+import Services.CloudSQL (parseDatabases, parseInstances)
 import Services.Compute (parseInstancePages)
+import Services.LoadBalancing (parseBackendServices, parseForwardingRules, parseHttpProxies, parseHttpsProxies)
 import Services.Logging (parseLogEntries)
 import Services.Monitoring (parseTimeSeries)
+import Services.Network (parseFirewalls, parseNats, parseNetworks, parseRouters, parseSubnets)
 
 main :: IO ()
 main = do
@@ -34,6 +41,10 @@ main = do
   testDetailLines
   testDetailSearch
   testCommonPrefix
+  testPalette
+  testFmtBytesDuration
+  testNewModules
+  testNestedFilter
   putStrLn "所有測試通過"
 
 check :: String -> Bool -> IO ()
@@ -217,6 +228,141 @@ testCommonPrefix = do
   check "prefix：無共同 → 空" (commonPrefix ["abc", "xyz"] == "")
   check "prefix：空清單 → 空" (commonPrefix [] == "")
   check "prefix：完全相同" (commonPrefix ["logs", "logs"] == "logs")
+
+testPalette :: IO ()
+testPalette = do
+  -- 引導符號解析
+  check "palette：: → 模組模式" (paletteSigil ":vm" == (':', "vm"))
+  check "palette：> → 指令模式" (paletteSigil ">refresh" == ('>', "refresh"))
+  check "palette：@ → 動作模式" (paletteSigil "@C" == ('@', "C"))
+  check "palette：% → 專案模式" (paletteSigil "%prod" == ('%', "prod"))
+  check "palette：無符號預設模組" (paletteSigil "vm" == (':', "vm"))
+  check "palette：符號後空白略過" (paletteSigil ": vms" == (':', "vms"))
+  -- 模糊比對
+  check "fuzzy：前綴命中分數 0" (fuzzyScore "vm" "vm instances" == Just 0)
+  check "fuzzy：子序列命中" (fuzzyScore "cr" "cloud run" /= Nothing)
+  check "fuzzy：非子序列不命中" (fuzzyScore "zzz" "cloud run" == Nothing)
+  check "fuzzy：不分大小寫" (fuzzyScore "RUN" "cloud run" /= Nothing)
+  check "fuzzy：空 needle 命中" (fuzzyScore "" "anything" == Just 0)
+  check
+    "fuzzy：越貼近分數越低"
+    (fuzzyScore "run" "run" < fuzzyScore "run" "cloud run")
+  -- 排序過濾
+  let items =
+        [ PaletteItem PKView "compute.instances" "compute.instances" "Compute 執行個體 (vm vms)"
+        , PaletteItem PKView "bigquery.datasets" "bigquery.datasets" "BigQuery 資料集 (ds)"
+        , PaletteItem PKQuery "logging.logs" "logging.logs" "Cloud Logging (logs)"
+        ]
+  check "rank：空過濾保留全部原序" (map piId (rankItems "" items) == map piId items)
+  check
+    "rank：vm 只命中 compute（別名比對）"
+    (map piId (rankItems "vm" items) == ["compute.instances"])
+  check
+    "rank：logs 只命中 logging"
+    (map piId (rankItems "logs" items) == ["logging.logs"])
+
+testFmtBytesDuration :: IO ()
+testFmtBytesDuration = do
+  check "bytes：< 1KB" (fmtBytes 512 == "512 B")
+  check "bytes：1.5KB" (fmtBytes 1536 == "1.5 KB")
+  check "bytes：1GB" (fmtBytes 1073741824 == "1 GB")
+  check "bytes：負數 → -" (fmtBytes (-1) == "-")
+  check "duration：Nothing → -" (fmtDuration Nothing == "-")
+  check "duration：秒" (fmtDuration (Just 5) == "5s")
+  check "duration：分秒" (fmtDuration (Just 83) == "1m23s")
+  check "duration：時分" (fmtDuration (Just 3720) == "1h2m")
+
+testNewModules :: IO ()
+testNewModules = do
+  -- Artifact Registry
+  ar <- loadFixture "test/Fixtures/artifactregistry/repositories.json"
+  let repos = parseRepositories [ar]
+  check "AR：解析出 repo" (not (null repos))
+  check "AR：名稱取最後一段" (cellTextAt 0 (head repos) == "billing")
+  check "AR：format" (cellTextAt 1 (head repos) == "DOCKER")
+  check "AR：size 人類可讀" (cellTextAt 4 (head repos) == "173.3 MB")
+  -- Artifact Registry packages（鑽入）
+  pkgv <- loadFixture "test/Fixtures/artifactregistry/packages.json"
+  let pkgs = parsePackages [pkgv]
+  check "AR packages：解析出 package" (not (null pkgs))
+  check "AR packages：名稱取最後一段" (cellTextAt 0 (head pkgs) == "phpmyadmin")
+  -- Cloud Functions
+  fns <- loadFixture "test/Fixtures/cloudfunctions/functions.json"
+  let fs = parseFunctions [fns]
+  check "fn：解析出 function" (not (null fs))
+  check "fn：GEN_2 → 2" (cellTextAt 1 (head fs) == "2")
+  check "fn：runtime" (cellTextAt 2 (head fs) == "python310")
+  check "fn：ACTIVE → StOk" (cellStatusAt 4 (head fs) == Just (StOk, "ACTIVE"))
+  -- Cloud SQL
+  sqlv <- loadFixture "test/Fixtures/cloudsql/instances.json"
+  let insts = parseInstances [sqlv]
+  check "sql：解析出 instance" (not (null insts))
+  check "sql：RUNNABLE → StOk" (cellStatusAt 4 (head insts) == Just (StOk, "RUNNABLE"))
+  check "sql：取 PRIMARY IP" (cellTextAt 5 (head insts) /= "-")
+  dbv <- loadFixture "test/Fixtures/cloudsql/databases.json"
+  let dbs = parseDatabases [dbv]
+  check "sql databases：2 筆" (length dbs == 2)
+  check "sql databases：charset" (cellTextAt 1 (head dbs) == "utf8")
+  -- Networks
+  nv <- loadFixture "test/Fixtures/network/networks.json"
+  let nets = parseNetworks [nv]
+  check "net：解析出 network" (not (null nets))
+  check "net：autoCreate=false → CUSTOM" (cellTextAt 1 (head nets) == "CUSTOM")
+  check "net：routing mode" (cellTextAt 2 (head nets) == "GLOBAL")
+  -- Subnets (aggregated)
+  sv <- loadFixture "test/Fixtures/network/subnetworks-aggregated.json"
+  let subs = parseSubnets [sv]
+  check "subnet：跨區攤平 ≥ 2" (length subs >= 2)
+  check "subnet：region 取最後一段" (cellTextAt 1 (head subs) /= "-")
+  check "subnet：CIDR 非空" (all (\r -> cellTextAt 3 r /= "") subs)
+  -- Firewalls
+  fw <- loadFixture "test/Fixtures/network/firewalls.json"
+  let fws = parseFirewalls [fw]
+  check "fw：解析出 rule" (not (null fws))
+  check "fw：INGRESS 方向" (cellTextAt 2 (head fws) == "INGRESS")
+  check "fw：ALLOW 動作著色" (cellStatusAt 4 (head fws) == Just (StOk, "ALLOW"))
+  -- Routers + NAT (same aggregated fixture)
+  rv <- loadFixture "test/Fixtures/network/routers-aggregated.json"
+  let routers = parseRouters [rv]
+      nats = parseNats [rv]
+  check "router：解析出 router" (not (null routers))
+  check "nat：從 routers 攤平出 NAT" (not (null nats))
+  check "nat：rowKey 為 router/nat" (all (T.isInfixOf "/" . rowKey) nats)
+  -- Load Balancing
+  frv <- loadFixture "test/Fixtures/lb/forwardingRules-aggregated.json"
+  let frs = parseForwardingRules [frv]
+  check "lb：解析出 forwarding rule" (not (null frs))
+  check "lb：global scope 由 aggregated 鍵推導" (cellTextAt 1 (head frs) == "global")
+  bsv <- loadFixture "test/Fixtures/lb/backendServices-aggregated.json"
+  let bss = parseBackendServices [bsv]
+  check "lb backend：解析出 backend service" (not (null bss))
+  -- Target proxies（HTTPS / HTTP）
+  hpv <- loadFixture "test/Fixtures/lb/targetHttpsProxies-aggregated.json"
+  let httpsProxies = parseHttpsProxies [hpv]
+  check "lb proxy：解析出 HTTPS proxy" (not (null httpsProxies))
+  check "lb proxy：HTTPS 標綠" (cellStatusAt 2 (head httpsProxies) == Just (StOk, "HTTPS"))
+  hpv2 <- loadFixture "test/Fixtures/lb/targetHttpProxies-aggregated.json"
+  let httpProxies = parseHttpProxies [hpv2]
+  check "lb proxy：HTTP 標黃" (cellStatusAt 2 (head httpProxies) == Just (StWarn, "HTTP"))
+  -- Cloud Build
+  bv <- loadFixture "test/Fixtures/cloudbuild/builds.json"
+  let builds = parseBuilds [bv]
+  check "build：解析出 build" (not (null builds))
+  check "build：SUCCESS → StOk" (cellStatusAt 1 (head builds) == Just (StOk, "SUCCESS"))
+  tv2 <- loadFixture "test/Fixtures/cloudbuild/triggers.json"
+  let trigs = parseTriggers [tv2]
+  check "trigger：解析出 trigger" (not (null trigs))
+
+testNestedFilter :: IO ()
+testNestedFilter = do
+  let mk name status = Row name [CellText name, CellStatus StOk status] A.Null
+      rows = [mk "web-1" "RUNNING", mk "web-2" "STOPPED", mk "db-1" "RUNNING"]
+  check "filter：單一 token" (map rowKey (filterRows "web" rows) == ["web-1", "web-2"])
+  check "filter：兩個 token 疊加 AND（nested）" (map rowKey (filterRows "web running" rows) == ["web-1"])
+  check "filter：token 可跨欄位命中" (map rowKey (filterRows "running 1" rows) == ["web-1", "db-1"])
+  check "filter：空白 → 全部" (length (filterRows "   " rows) == 3)
+  check "filter：不分大小寫" (map rowKey (filterRows "WEB" rows) == ["web-1", "web-2"])
+  check "filter：多餘空白不影響" (map rowKey (filterRows "  web   running  " rows) == ["web-1"])
 
 -- 小工具 -----------------------------------------------------------------------
 

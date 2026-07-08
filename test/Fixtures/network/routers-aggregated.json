@@ -1,0 +1,79 @@
+{
+  "items": {
+    "regions/us-central1": {
+      "routers": [
+        {
+          "kind": "compute#router",
+          "id": "8642102822587487194",
+          "creationTimestamp": "2026-05-28T00:22:29.735-07:00",
+          "name": "luka-us-central-router",
+          "description": "",
+          "region": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/us-central1",
+          "network": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/networks/luka-test-vpc",
+          "selfLink": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/us-central1/routers/luka-us-central-router",
+          "nats": [
+            {
+              "name": "luka-nat",
+              "type": "PUBLIC",
+              "autoNetworkTier": "PREMIUM",
+              "endpointTypes": [
+                "ENDPOINT_TYPE_VM"
+              ],
+              "sourceSubnetworkIpRangesToNat": "ALL_SUBNETWORKS_ALL_IP_RANGES",
+              "natIpAllocateOption": "AUTO_ONLY",
+              "enableDynamicPortAllocation": false,
+              "effectiveTcpTimeWaitTimeoutSec": 120,
+              "logConfig": {
+                "enable": false,
+                "filter": "ALL"
+              },
+              "enableEndpointIndependentMapping": false
+            }
+          ],
+          "encryptedInterconnectRouter": false
+        },
+        {
+          "kind": "compute#router",
+          "id": "1785007004250696827",
+          "creationTimestamp": "2024-12-15T23:11:16.226-08:00",
+          "name": "nat-router-us-central1",
+          "region": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/us-central1",
+          "network": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/networks/vpc-main",
+          "selfLink": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/us-central1/routers/nat-router-us-central1",
+          "encryptedInterconnectRouter": false
+        }
+      ]
+    },
+    "regions/asia-east1": {
+      "routers": [
+        {
+          "kind": "compute#router",
+          "id": "4438491989312931319",
+          "creationTimestamp": "2025-03-04T18:46:48.417-08:00",
+          "name": "luka-interconnect-router",
+          "description": "",
+          "region": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/asia-east1",
+          "network": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/networks/luka-test-vpc",
+          "bgp": {
+            "asn": 16550,
+            "advertiseMode": "DEFAULT",
+            "keepaliveInterval": 20
+          },
+          "selfLink": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/asia-east1/routers/luka-interconnect-router",
+          "encryptedInterconnectRouter": false
+        },
+        {
+          "kind": "compute#router",
+          "id": "6914786307579948584",
+          "creationTimestamp": "2025-02-05T17:30:47.836-08:00",
+          "name": "luka-router",
+          "description": "",
+          "region": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/asia-east1",
+          "network": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/networks/luka-test-vpc",
+          "selfLink": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/regions/asia-east1/routers/luka-router",
+          "encryptedInterconnectRouter": false
+        }
+      ]
+    }
+  }
+}

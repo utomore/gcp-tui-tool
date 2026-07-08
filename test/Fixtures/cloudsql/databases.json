@@ -1,0 +1,21 @@
+{
+  "kind": "sql#databasesList",
+  "items": [
+    {
+      "kind": "sql#database",
+      "name": "information_schema",
+      "charset": "utf8",
+      "collation": "utf8_general_ci",
+      "instance": "billing-portal-db-mysql",
+      "project": "cacafly-poc"
+    },
+    {
+      "kind": "sql#database",
+      "name": "billing",
+      "charset": "utf8mb4",
+      "collation": "utf8mb4_0900_ai_ci",
+      "instance": "billing-portal-db-mysql",
+      "project": "cacafly-poc"
+    }
+  ]
+}

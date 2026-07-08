@@ -1,0 +1,392 @@
+{
+  "builds": [
+    {
+      "id": "160e818c-38da-489c-85a4-da3961c15343",
+      "status": "SUCCESS",
+      "source": {
+        "gitSource": {
+          "url": "https://github.com/cacafly-cloudai/build-test.git",
+          "revision": "08431f8711b188225b6d469623d672311f0445ce"
+        }
+      },
+      "createTime": "2026-03-25T08:42:07.447154Z",
+      "startTime": "2026-03-25T08:42:08.180064284Z",
+      "finishTime": "2026-03-25T08:44:01.729912Z",
+      "results": {
+        "images": [
+          {
+            "name": "gcr.io/cacafly-poc/hello-world:08431f8711b188225b6d469623d672311f0445ce",
+            "digest": "sha256:f9828a5ea179e7c4264f71a25d1bfb25bdcc432705198025126a5514c1e9bec9",
+            "pushTiming": {
+              "startTime": "2026-03-25T08:44:00.374596866Z",
+              "endTime": "2026-03-25T08:44:01.398362980Z"
+            },
+            "artifactRegistryPackage": "projects/cacafly-poc/locations/us/repositories/gcr.io/packages/hello-world/versions/sha256:f9828a5ea179e7c4264f71a25d1bfb25bdcc432705198025126a5514c1e9bec9"
+          }
+        ],
+        "buildStepImages": [
+          "sha256:e320b40b14abc61f053286705070342c46034a549a276b798e64541457c4af92",
+          "sha256:e320b40b14abc61f053286705070342c46034a549a276b798e64541457c4af92",
+          "sha256:a4cffc2aa873ac215d44a7f4765951a202897d0aec6c89e8cb1d191dff4c6415",
+          "sha256:a4cffc2aa873ac215d44a7f4765951a202897d0aec6c89e8cb1d191dff4c6415",
+          "sha256:18591374c79cd9f589a967298207cb8f34a0d4fa3a10c74fa06543920fb74d61"
+        ],
+        "buildStepOutputs": [
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        "buildStepResults": {
+          "formatting version tag": {},
+          "print version tag": {}
+        }
+      },
+      "steps": [
+        {
+          "name": "bash",
+          "env": [
+            "TAG_NAME=v1.0.2"
+          ],
+          "args": [
+            "-c",
+            "echo \"TAG_NAME=$TAG_NAME\"\necho \"${TAG_NAME//./-}\" > /workspace/_CLEAN_TAG.txt\n"
+          ],
+          "id": "formatting version tag",
+          "entrypoint": "bash",
+          "timing": {
+            "startTime": "2026-03-25T08:42:13.005559269Z",
+            "endTime": "2026-03-25T08:42:19.351308034Z"
+          },
+          "status": "SUCCESS",
+          "pullTiming": {
+            "startTime": "2026-03-25T08:42:13.005559269Z",
+            "endTime": "2026-03-25T08:42:18.747268642Z"
+          }
+        },
+        {
+          "name": "bash",
+          "args": [
+            "-c",
+            "cat /workspace/_CLEAN_TAG.txt\n"
+          ],
+          "id": "print version tag",
+          "entrypoint": "bash",
+          "timing": {
+            "startTime": "2026-03-25T08:42:19.351510944Z",
+            "endTime": "2026-03-25T08:42:19.953424526Z"
+          },
+          "status": "SUCCESS",
+          "pullTiming": {
+            "startTime": "2026-03-25T08:42:19.351510944Z",
+            "endTime": "2026-03-25T08:42:19.352487555Z"
+          }
+        },
+        {
+          "name": "gcr.io/cloud-builders/docker",
+          "args": [
+            "build",
+            "-t",
+            "gcr.io/cacafly-poc/hello-world:08431f8711b188225b6d469623d672311f0445ce",
+            "."
+          ],
+          "timing": {
+            "startTime": "2026-03-25T08:42:19.953504466Z",
+            "endTime": "2026-03-25T08:42:36.055870567Z"
+          },
+          "status": "SUCCESS",
+          "pullTiming": {
+            "startTime": "2026-03-25T08:42:19.953504466Z",
+            "endTime": "2026-03-25T08:42:19.959394376Z"
+          }
+        },
+        {
+          "name": "gcr.io/cloud-builders/docker",
+          "args": [
+            "push",
+            "gcr.io/cacafly-poc/hello-world:08431f8711b188225b6d469623d672311f0445ce"
+          ],
+          "timing": {
+            "startTime": "2026-03-25T08:42:36.055983887Z",
+            "endTime": "2026-03-25T08:42:38.376589177Z"
+          },
+          "status": "SUCCESS",
+          "pullTiming": {
+            "startTime": "2026-03-25T08:42:36.055983887Z",
+            "endTime": "2026-03-25T08:42:36.057419157Z"
+          }
+        },
+        {
+          "name": "gcr.io/google.com/cloudsdktool/cloud-sdk",
+          "args": [
+            "-c",
+            "set -x\nCLEAN_TAG=$(cat /workspace/_CLEAN_TAG.txt | tr -d '[:space:]')\necho \"CLEAN_TAG=$CLEAN_TAG\"\ngcloud beta run deploy hello-world \\\n  --project cacafly-poc \\\n  --region asia-east1 \\\n  --container hello-world \\\n  --image gcr.io/cacafly-poc/hello-world:08431f8711b188225b6d469623d672311f0445ce \\\n  --memory 2G \\\n  --tag=$CLEAN_TAG\n"
+          ],
+          "entrypoint": "bash",
+          "timing": {
+            "startTime": "2026-03-25T08:42:38.376698177Z",
+            "endTime": "2026-03-25T08:44:00.347986988Z"
+          },
+          "status": "SUCCESS",
+          "pullTiming": {
+            "startTime": "2026-03-25T08:42:38.376698177Z",
+            "endTime": "2026-03-25T08:43:41.409742911Z"
+          }
+        }
+      ],
+      "timeout": "3600s",
+      "images": [
+        "gcr.io/cacafly-poc/hello-world:08431f8711b188225b6d469623d672311f0445ce"
+      ],
+      "projectId": "cacafly-poc",
+      "sourceProvenance": {
+        "resolvedGitSource": {
+          "url": "https://github.com/cacafly-cloudai/build-test.git",
+          "revision": "08431f8711b188225b6d469623d672311f0445ce"
+        }
+      },
+      "buildTriggerId": "ad33d4e6-3c44-4df7-a5a8-1a20af887db7",
+      "options": {
+        "substitutionOption": "ALLOW_LOOSE",
+        "logging": "CLOUD_LOGGING_ONLY",
+        "dynamicSubstitutions": true,
+        "pool": {}
+      },
+      "logUrl": "https://console.cloud.google.com/cloud-build/builds/160e818c-38da-489c-85a4-da3961c15343?project=1081076026522",
+      "substitutions": {
+        "REVISION_ID": "08431f8711b188225b6d469623d672311f0445ce",
+        "TAG_NAME": "v1.0.2",
+        "TRIGGER_BUILD_CONFIG_PATH": "cloudbuild.yaml",
+        "COMMIT_SHA": "08431f8711b188225b6d469623d672311f0445ce",
+        "REPO_NAME": "build-test",
+        "REPO_FULL_NAME": "cacafly-cloudai/build-test",
+        "SHORT_SHA": "08431f8",
+        "REF_NAME": "v1.0.2",
+        "TRIGGER_NAME": "derick-test-github-trigger"
+      },
+      "tags": [
+        "trigger-ad33d4e6-3c44-4df7-a5a8-1a20af887db7"
+      ],
+      "timing": {
+        "FETCHSOURCE": {
+          "startTime": "2026-03-25T08:42:11.158586202Z",
+          "endTime": "2026-03-25T08:42:12.490690653Z"
+        },
+        "BUILD": {
+          "startTime": "2026-03-25T08:42:12.490757513Z",
+          "endTime": "2026-03-25T08:44:00.374510147Z"
+        },
+        "PUSH": {
+          "startTime": "2026-03-25T08:44:00.374595164Z",
+          "endTime": "2026-03-25T08:44:01.399328757Z"
+        },
+        "GIT_SOURCE": {
+          "startTime": "2026-03-25T08:42:11.158586202Z",
+          "endTime": "2026-03-25T08:42:12.490690653Z"
+        }
+      },
+      "artifacts": {
+        "images": [
+          "gcr.io/cacafly-poc/hello-world:08431f8711b188225b6d469623d672311f0445ce"
+        ]
+      },
+      "queueTtl": "3600s",
+      "serviceAccount": "projects/cacafly-poc/serviceAccounts/cloud-function-cicd@cacafly-poc.iam.gserviceaccount.com",
+      "name": "projects/1081076026522/locations/global/builds/160e818c-38da-489c-85a4-da3961c15343"
+    },
+    {
+      "id": "6d95cf73-1255-4e7b-bf71-1fb5f33a726f",
+      "status": "SUCCESS",
+      "source": {
+        "gitSource": {
+          "url": "https://github.com/cacafly-cloudai/build-test.git",
+          "revision": "b30235ddff34f3f66de5a30f48a9e57e53e206e2"
+        }
+      },
+      "createTime": "2026-03-25T08:29:46.648928Z",
+      "startTime": "2026-03-25T08:29:47.463492390Z",
+      "finishTime": "2026-03-25T08:32:00.587559Z",
+      "results": {
+        "images": [
+          {
+            "name": "gcr.io/cacafly-poc/hello-world:b30235ddff34f3f66de5a30f48a9e57e53e206e2",
+            "digest": "sha256:4a012286eb3e5b726a1992d6c3229bcd53898c274746782ec847b1673e0e74a4",
+            "pushTiming": {
+              "startTime": "2026-03-25T08:31:58.194744661Z",
+              "endTime": "2026-03-25T08:31:59.953728884Z"
+            },
+            "artifactRegistryPackage": "projects/cacafly-poc/locations/us/repositories/gcr.io/packages/hello-world/versions/sha256:4a012286eb3e5b726a1992d6c3229bcd53898c274746782ec847b1673e0e74a4"
+          }
+        ],
+        "buildStepImages": [
+          "sha256:e320b40b14abc61f053286705070342c46034a549a276b798e64541457c4af92",
+          "sha256:e320b40b14abc61f053286705070342c46034a549a276b798e64541457c4af92",
+          "sha256:a4cffc2aa873ac215d44a7f4765951a202897d0aec6c89e8cb1d191dff4c6415",
+          "sha256:a4cffc2aa873ac215d44a7f4765951a202897d0aec6c89e8cb1d191dff4c6415",
+          "sha256:18591374c79cd9f589a967298207cb8f34a0d4fa3a10c74fa06543920fb74d61"
+        ],
+        "buildStepOutputs": [
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        "buildStepResults": {
+          "print version tag": {},
+          "formatting version tag": {}
+        }
+      },
+      "steps": [
+        {
+          "name": "bash",
+          "args": [
+            "-c",
+            "echo \"TAG_NAME=v1.0.1\"\necho \"${TAG_NAME//./-}\" > /workspace/_CLEAN_TAG.txt\n"
+          ],
+          "id": "formatting version tag",
+          "entrypoint": "bash",
+          "timing": {
+            "startTime": "2026-03-25T08:29:51.529055138Z",
+            "endTime": "2026-03-25T08:29:57.782850888Z"
+          },
+          "status": "SUCCESS",
+          "pullTiming": {
+            "startTime": "2026-03-25T08:29:51.529055138Z",
+            "endTime": "2026-03-25T08:29:57.040714235Z"
+          }
+        },
+        {
+          "name": "bash",
+          "args": [
+            "-c",
+            "cat /workspace/_CLEAN_TAG.txt\n"
+          ],
+          "id": "print version tag",
+          "entrypoint": "bash",
+          "timing": {
+            "startTime": "2026-03-25T08:29:57.782947695Z",
+            "endTime": "2026-03-25T08:29:58.540761697Z"
+          },
+          "status": "SUCCESS",
+          "pullTiming": {
+            "startTime": "2026-03-25T08:29:57.782947695Z",
+            "endTime": "2026-03-25T08:29:57.784556588Z"
+          }
+        },
+        {
+          "name": "gcr.io/cloud-builders/docker",
+          "args": [
+            "build",
+            "-t",
+            "gcr.io/cacafly-poc/hello-world:b30235ddff34f3f66de5a30f48a9e57e53e206e2",
+            "."
+          ],
+          "timing": {
+            "startTime": "2026-03-25T08:29:58.540854307Z",
+            "endTime": "2026-03-25T08:30:15.808060878Z"
+          },
+          "status": "SUCCESS",
+          "pullTiming": {
+            "startTime": "2026-03-25T08:29:58.540854307Z",
+            "endTime": "2026-03-25T08:29:58.546148611Z"
+          }
+        },
+        {
+          "name": "gcr.io/cloud-builders/docker",
+          "args": [
+            "push",
+            "gcr.io/cacafly-poc/hello-world:b30235ddff34f3f66de5a30f48a9e57e53e206e2"
+          ],
+          "timing": {
+            "startTime": "2026-03-25T08:30:15.808170933Z",
+            "endTime": "2026-03-25T08:30:19.564491844Z"
+          },
+          "status": "SUCCESS",
+          "pullTiming": {
+            "startTime": "2026-03-25T08:30:15.808170933Z",
+            "endTime": "2026-03-25T08:30:15.809792140Z"
+          }
+        },
+        {
+          "name": "gcr.io/google.com/cloudsdktool/cloud-sdk",
+          "args": [
+            "-c",
+            "set -x\nCLEAN_TAG=$(cat /workspace/_CLEAN_TAG.txt | tr -d '[:space:]')\necho \"CLEAN_TAG=$CLEAN_TAG\"\ngcloud beta run deploy hello-world \\\n  --project cacafly-poc \\\n  --region asia-east1 \\\n  --container hello-world \\\n  --image gcr.io/cacafly-poc/hello-world:b30235ddff34f3f66de5a30f48a9e57e53e206e2 \\\n  --memory 2G \\\n  --tag=$CLEAN_TAG\n"
+          ],
+          "entrypoint": "bash",
+          "timing": {
+            "startTime": "2026-03-25T08:30:19.564803661Z",
+            "endTime": "2026-03-25T08:31:58.158642633Z"
+          },
+          "status": "SUCCESS",
+          "pullTiming": {
+            "startTime": "2026-03-25T08:30:19.564803661Z",
+            "endTime": "2026-03-25T08:31:41.262039426Z"
+          }
+        }
+      ],
+      "timeout": "3600s",
+      "images": [
+        "gcr.io/cacafly-poc/hello-world:b30235ddff34f3f66de5a30f48a9e57e53e206e2"
+      ],
+      "projectId": "cacafly-poc",
+      "sourceProvenance": {
+        "resolvedGitSource": {
+          "url": "https://github.com/cacafly-cloudai/build-test.git",
+          "revision": "b30235ddff34f3f66de5a30f48a9e57e53e206e2"
+        }
+      },
+      "buildTriggerId": "ad33d4e6-3c44-4df7-a5a8-1a20af887db7",
+      "options": {
+        "substitutionOption": "ALLOW_LOOSE",
+        "logging": "CLOUD_LOGGING_ONLY",
+        "dynamicSubstitutions": true,
+        "pool": {}
+      },
+      "logUrl": "https://console.cloud.google.com/cloud-build/builds/6d95cf73-1255-4e7b-bf71-1fb5f33a726f?project=1081076026522",
+      "substitutions": {
+        "TAG_NAME": "v1.0.1",
+        "REPO_NAME": "build-test",
+        "REVISION_ID": "b30235ddff34f3f66de5a30f48a9e57e53e206e2",
+        "SHORT_SHA": "b30235d",
+        "TRIGGER_NAME": "derick-test-github-trigger",
+        "TRIGGER_BUILD_CONFIG_PATH": "cloudbuild.yaml",
+        "REPO_FULL_NAME": "cacafly-cloudai/build-test",
+        "REF_NAME": "v1.0.1",
+        "COMMIT_SHA": "b30235ddff34f3f66de5a30f48a9e57e53e206e2"
+      },
+      "tags": [
+        "trigger-ad33d4e6-3c44-4df7-a5a8-1a20af887db7"
+      ],
+      "timing": {
+        "PUSH": {
+          "startTime": "2026-03-25T08:31:58.194743331Z",
+          "endTime": "2026-03-25T08:31:59.955594660Z"
+        },
+        "GIT_SOURCE": {
+          "startTime": "2026-03-25T08:29:49.477212730Z",
+          "endTime": "2026-03-25T08:29:50.886334655Z"
+        },
+        "FETCHSOURCE": {
+          "startTime": "2026-03-25T08:29:49.477212730Z",
+          "endTime": "2026-03-25T08:29:50.886334655Z"
+        },
+        "BUILD": {
+          "startTime": "2026-03-25T08:29:50.886431536Z",
+          "endTime": "2026-03-25T08:31:58.194669956Z"
+        }
+      },
+      "artifacts": {
+        "images": [
+          "gcr.io/cacafly-poc/hello-world:b30235ddff34f3f66de5a30f48a9e57e53e206e2"
+        ]
+      },
+      "queueTtl": "3600s",
+      "serviceAccount": "projects/cacafly-poc/serviceAccounts/cloud-function-cicd@cacafly-poc.iam.gserviceaccount.com",
+      "name": "projects/1081076026522/locations/global/builds/6d95cf73-1255-4e7b-bf71-1fb5f33a726f"
+    }
+  ],
+  "nextPageToken": "MjAyNi0wMy0yNVQwODoyOTo0Ni42NDg5Mjda"
+}

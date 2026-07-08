@@ -1,0 +1,66 @@
+{
+  "kind": "compute#firewallList",
+  "id": "projects/cacafly-poc/global/firewalls",
+  "items": [
+    {
+      "kind": "compute#firewall",
+      "id": "1118333101070516610",
+      "creationTimestamp": "2022-11-14T23:27:41.237-08:00",
+      "name": "allow-10-128-0-5",
+      "description": "",
+      "network": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/networks/default",
+      "priority": 1000,
+      "sourceTags": [
+        "s3"
+      ],
+      "targetTags": [
+        "fwip"
+      ],
+      "allowed": [
+        {
+          "IPProtocol": "all"
+        }
+      ],
+      "direction": "INGRESS",
+      "logConfig": {
+        "enable": false
+      },
+      "disabled": false,
+      "selfLink": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/firewalls/allow-10-128-0-5"
+    },
+    {
+      "kind": "compute#firewall",
+      "id": "6013704282052522955",
+      "creationTimestamp": "2023-11-12T23:15:48.347-08:00",
+      "name": "allow-all",
+      "description": "",
+      "network": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/networks/default",
+      "priority": 1000,
+      "sourceRanges": [
+        "10.140.0.0/24"
+      ],
+      "targetTags": [
+        "allowall"
+      ],
+      "allowed": [
+        {
+          "IPProtocol": "tcp",
+          "ports": [
+            "0-65535"
+          ]
+        },
+        {
+          "IPProtocol": "icmp"
+        }
+      ],
+      "direction": "INGRESS",
+      "logConfig": {
+        "enable": false
+      },
+      "disabled": false,
+      "selfLink": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/firewalls/allow-all"
+    }
+  ],
+  "nextPageToken": "Cj0IvYyJx_e_lQM6MgoCGAEKAiAACgIYAgoHIJqZnKm7HwoCGAIKCyoJYWxsb3ctYWxsCgogy-fx3-uFvrpT",
+  "selfLink": "https://www.googleapis.com/compute/v1/projects/cacafly-poc/global/firewalls"
+}

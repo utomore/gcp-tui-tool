@@ -12,24 +12,36 @@ import Data.Text (Text)
 import Data.Text qualified as T
 
 import Core.Types
+import Services.ArtifactRegistry qualified as ArtifactRegistry
 import Services.BigQuery qualified as BigQuery
+import Services.CloudBuild qualified as CloudBuild
+import Services.CloudFunctions qualified as CloudFunctions
 import Services.CloudRun qualified as CloudRun
+import Services.CloudSQL qualified as CloudSQL
 import Services.Compute qualified as Compute
+import Services.LoadBalancing qualified as LoadBalancing
 import Services.Logging qualified as Logging
 import Services.Monitoring qualified as Monitoring
+import Services.Network qualified as Network
 
 allModules :: [ServiceModule]
 allModules =
   [ Compute.computeModule
-  , BigQuery.bigqueryModule
+  , Network.networkModule
+  , LoadBalancing.loadBalancingModule
+  , CloudSQL.cloudSqlModule
   , CloudRun.cloudRunModule
+  , CloudFunctions.cloudFunctionsModule
+  , ArtifactRegistry.artifactRegistryModule
+  , CloudBuild.cloudBuildModule
+  , BigQuery.bigqueryModule
   , Logging.loggingModule
   , Monitoring.monitoringModule
   ]
 
 -- | UI 保留的全域鍵；模組 Action 不得占用（啟動時 fail-fast）。
 globalKeys :: [Char]
-globalKeys = "qr:/?jkgGi"
+globalKeys = "qr:/?jkgGi%"
 
 data Index = Index
   { ixViews :: Map Text ResourceView -- ^ rvId → view

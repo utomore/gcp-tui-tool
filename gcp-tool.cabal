@@ -27,11 +27,17 @@ library
         Core.Json
         Core.Registry
         Core.Types
+        Services.ArtifactRegistry
         Services.BigQuery
+        Services.CloudBuild
+        Services.CloudFunctions
         Services.CloudRun
+        Services.CloudSQL
         Services.Compute
+        Services.LoadBalancing
         Services.Logging
         Services.Monitoring
+        Services.Network
         UI.App
         UI.Events
         UI.State

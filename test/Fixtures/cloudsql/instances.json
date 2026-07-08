@@ -1,0 +1,150 @@
+{
+  "items": [
+    {
+      "kind": "sql#instance",
+      "state": "RUNNABLE",
+      "databaseVersion": "MYSQL_8_0_26",
+      "settings": {
+        "authorizedGaeApplications": [],
+        "tier": "db-custom-1-3840",
+        "kind": "sql#settings",
+        "userLabels": {
+          "project": "billing-portal",
+          "env": "dev"
+        },
+        "availabilityType": "ZONAL",
+        "pricingPlan": "PER_USE",
+        "replicationType": "SYNCHRONOUS",
+        "activationPolicy": "NEVER",
+        "ipConfiguration": {
+          "privateNetwork": "projects/cacafly-poc/global/networks/vpc-derick",
+          "authorizedNetworks": [
+            {
+              "value": "34.27.240.6",
+              "name": "gcp1",
+              "kind": "sql#aclEntry"
+            },
+            {
+              "value": "34.80.131.123/32",
+              "name": "gcp-de",
+              "kind": "sql#aclEntry"
+            },
+            {
+              "value": "211.21.19.43/32",
+              "name": "tp-office",
+              "kind": "sql#aclEntry"
+            },
+            {
+              "value": "211.21.19.45",
+              "name": "cacafly-ip-tele",
+              "kind": "sql#aclEntry"
+            },
+            {
+              "value": "61.230.16.225",
+              "name": "avinash",
+              "kind": "sql#aclEntry"
+            },
+            {
+              "value": "61.216.85.5/32",
+              "name": "cacafly-ip",
+              "kind": "sql#aclEntry"
+            }
+          ],
+          "sslMode": "ALLOW_UNENCRYPTED_AND_ENCRYPTED",
+          "ipv4Enabled": true,
+          "requireSsl": false,
+          "enablePrivatePathForGoogleCloudServices": true,
+          "serverCertificateRotationMode": "SERVER_CERTIFICATE_ROTATION_MODE_UNSPECIFIED"
+        },
+        "locationPreference": {
+          "zone": "asia-east1-b",
+          "kind": "sql#locationPreference"
+        },
+        "databaseFlags": [
+          {
+            "name": "cloudsql_iam_authentication",
+            "value": "on"
+          },
+          {
+            "name": "max_connections",
+            "value": "1000"
+          }
+        ],
+        "dataDiskType": "PD_SSD",
+        "maintenanceWindow": {
+          "kind": "sql#maintenanceWindow",
+          "hour": 0,
+          "day": 0
+        },
+        "backupConfiguration": {
+          "startTime": "03:00",
+          "kind": "sql#backupConfiguration",
+          "backupRetentionSettings": {
+            "retentionUnit": "COUNT",
+            "retainedBackups": 7
+          },
+          "enabled": false,
+          "binaryLogEnabled": false,
+          "transactionLogRetentionDays": 7,
+          "transactionalLogStorageState": "TRANSACTIONAL_LOG_STORAGE_STATE_UNSPECIFIED",
+          "backupTier": "STANDARD"
+        },
+        "insightsConfig": {},
+        "connectorEnforcement": "NOT_REQUIRED",
+        "finalBackupConfig": {
+          "enabled": false
+        },
+        "settingsVersion": "1021",
+        "storageAutoResizeLimit": "0",
+        "storageAutoResize": true,
+        "dataDiskSizeGb": "10",
+        "deletionProtectionEnabled": false,
+        "recreateReplicasOnPrimaryCrash": true,
+        "replicationLagMaxSeconds": 31536000,
+        "enableGoogleMlIntegration": false,
+        "enableDataplexIntegration": false,
+        "retainBackupsOnDelete": false
+      },
+      "etag": "a818f5b5fafeba5d73a9e4432f7d6a47b3312b74dcb3fc5476b6e9179435b9ad",
+      "ipAddresses": [
+        {
+          "type": "PRIMARY",
+          "ipAddress": "35.189.160.62"
+        },
+        {
+          "type": "PRIVATE",
+          "ipAddress": "10.1.176.3"
+        }
+      ],
+      "serverCaCert": {
+        "kind": "sql#sslCert",
+        "certSerialNumber": "0",
+        "cert": "-----BEGIN CERTIFICATE-----\nMIIDfzCCAmegAwIBAgIBADANBgkqhkiG9w0BAQsFADB3MS0wKwYDVQQuEyQwM2Uy\nYzZiYi01Y2Q5LTQzOTMtODM3ZC0wMGI4OTBlY2E2ZWYxIzAhBgNVBAMTGkdvb2ds\nZSBDbG91ZCBTUUwgU2VydmVyIENBMRQwEgYDVQQKEwtHb29nbGUsIEluYzELMAkG\nA1UEBhMCVVMwHhcNMjMwNDI2MDY1MjAxWhcNMzMwNDIzMDY1MzAxWjB3MS0wKwYD\nVQQuEyQwM2UyYzZiYi01Y2Q5LTQzOTMtODM3ZC0wMGI4OTBlY2E2ZWYxIzAhBgNV\nBAMTGkdvb2dsZSBDbG91ZCBTUUwgU2VydmVyIENBMRQwEgYDVQQKEwtHb29nbGUs\nIEluYzELMAkGA1UEBhMCVVMwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIB\nAQDEP8ZMUW+Jm+XZgzYxmPwS3KC/fGp6kH3wqXrYEqepI2/B8Yzx4BM77hrKY2jr\nFEW1wOj0WkjC25XjjOtIN7f5BSTr/CVO3usRwzE55Io2mj8sM70oDYpgmixMJTDS\nFmqCcXAUNJrIq0MSuIF8KP7J9BHIiM+AG0/5ND/DPZ4aB8GotSqKj/ebUM33NPL2\nSIgUA2lF4q5YD0g0csI69o5Iv1O5oaKPx2SW4JFpusUnheH5fX7pN4gdXfdWFdvY\nWvILFgoss1lN+sgmkKyZu0c5FZ6lUiWa2m3HglE3EhAfNRjth/POw3kSqGP5ykVk\nX6wSpQ+34t1a4yWLeZBqAR0zAgMBAAGjFjAUMBIGA1UdEwEB/wQIMAYBAf8CAQAw\nDQYJKoZIhvcNAQELBQADggEBACCmoUOahm7MpI9wpA2YiQTrhwlU8ot6x1NxcEyH\n55R27juyLeoZkDbi4PWlCY542wGhAuIPyJ9tdnMk4jqO7AoLkVDyiGa+cYFkI7hZ\nUgRJcwCG386c0LDOuL7oXEMD57UcCOqpKYi4weOGqdm8NqASXq7c8y8PtHqTVRrZ\nLSafwBm7N3Kxx9wfspJYh2ewSsf6yJpglUHUws/gf25J2JiGjNq6joOmnZDKb1oz\nLQhC1rLw7D+1wQ045YbQK6shnHqmFr1uTN6uQqM0FrpMuEPqk6LZN5CX+Ca3ubaV\nIuuFsZlH6+k8yc3xnS04EwuvUSvMLO4dkH7n53j/oOV0ICQ=\n-----END CERTIFICATE-----",
+        "commonName": "C=US,O=Google\\, Inc,CN=Google Cloud SQL Server CA,dnQualifier=03e2c6bb-5cd9-4393-837d-00b890eca6ef",
+        "sha1Fingerprint": "1e7ee5855360d2ccdd4a2631d72e63e794b29797",
+        "instance": "billing-portal-db-mysql",
+        "createTime": "2023-04-26T06:52:01.324Z",
+        "expirationTime": "2033-04-23T06:53:01.324Z"
+      },
+      "instanceType": "CLOUD_SQL_INSTANCE",
+      "project": "cacafly-poc",
+      "serviceAccountEmailAddress": "p1081076026522-plbri1@gcp-sa-cloud-sql.iam.gserviceaccount.com",
+      "backendType": "SECOND_GEN",
+      "selfLink": "https://sqladmin.googleapis.com/v1/projects/cacafly-poc/instances/billing-portal-db-mysql",
+      "connectionName": "cacafly-poc:asia-east1:billing-portal-db-mysql",
+      "name": "billing-portal-db-mysql",
+      "region": "asia-east1",
+      "gceZone": "asia-east1-b",
+      "installedVersion": "MYSQL_8_0_26",
+      "databaseInstalledVersion": "MYSQL_8_0_26",
+      "availableMaintenanceVersions": [
+        "MYSQL_8_0_26.R20260320.00_20"
+      ],
+      "maintenanceVersion": "MYSQL_8_0_26.R20260117.02_02",
+      "createTime": "2023-04-26T06:50:45.353Z",
+      "sqlNetworkArchitecture": "NEW_NETWORK_ARCHITECTURE",
+      "satisfiesPzi": true,
+      "includeReplicasForMajorVersionUpgrade": false
+    }
+  ]
+}

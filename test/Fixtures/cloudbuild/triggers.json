@@ -1,0 +1,19 @@
+{
+  "triggers": [
+    {
+      "id": "ad33d4e6-3c44-4df7-a5a8-1a20af887db7",
+      "createTime": "2026-03-25T06:44:59.348266993Z",
+      "filename": "cloudbuild.yaml",
+      "github": {
+        "push": {
+          "tag": ".*"
+        },
+        "owner": "cacafly-cloudai",
+        "name": "build-test"
+      },
+      "name": "derick-test-github-trigger",
+      "serviceAccount": "projects/cacafly-poc/serviceAccounts/cloud-function-cicd@cacafly-poc.iam.gserviceaccount.com",
+      "resourceName": "projects/cacafly-poc/locations/global/triggers/ad33d4e6-3c44-4df7-a5a8-1a20af887db7"
+    }
+  ]
+}
